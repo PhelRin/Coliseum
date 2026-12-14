@@ -55,14 +55,14 @@ function estimateGameMs(tc) {
     return Math.max(10000, (tc.initial * 2 + tc.inc * 2 * 50) * 0.8);
 }
 
-export function planFor(format, n, { matchesPerPairing, rounds, sprtMax }) {
+export function planFor(format, n, { matchesPerPairing, rounds, sprtMax, swissGames = 2 }) {
     if (n < 2) return { matches: 0, games: 0, atLeast: false };
     if (format === 'gauntlet') return { matches: (n - 1) * matchesPerPairing, games: 2 * (n - 1) * matchesPerPairing, atLeast: false };
     if (format === 'round_robin') {
         const pairs = (n * (n - 1)) / 2;
         return { matches: pairs * matchesPerPairing, games: 2 * pairs * matchesPerPairing, atLeast: false };
     }
-    if (format === 'swiss') return { matches: Math.floor(n / 2) * rounds, games: 2 * Math.floor(n / 2) * rounds, atLeast: false, byes: n % 2 ? rounds : 0 };
+    if (format === 'swiss') return { matches: Math.floor(n / 2) * rounds, games: (swissGames === 1 ? 1 : 2) * Math.floor(n / 2) * rounds, atLeast: false, byes: n % 2 ? rounds : 0 };
     if (format === 'elimination') return { matches: n - 1, games: 2 * (n - 1), atLeast: true };
     if (format === 'sprt') return { matches: 1, games: sprtMax || 0, upTo: true };
     return { matches: 2 * n - 2, games: 2 * (2 * n - 2), atLeast: true };
@@ -77,6 +77,7 @@ export function TournamentSetup({ onStart }) {
     const [format, setFormat] = useState('gauntlet');
     const [matchesPerPairing, setMatchesPerPairing] = useState(2);
     const [rounds, setRounds] = useState(5);
+    const [swissGames, setSwissGames] = useState(2); // games per Swiss pairing: 2 (both colours) or 1
     const [order, setOrder] = useState('interleaved');
     const [tcType, setTcType] = useState('blitz');
     const [customInitial, setCustomInitial] = useState(5);
@@ -166,7 +167,7 @@ export function TournamentSetup({ onStart }) {
         };
     }, [openingFile]);
 
-    const plan = planFor(format, selected.length, { matchesPerPairing, rounds, sprtMax: sprtCfg.maxGames });
+    const plan = planFor(format, selected.length, { matchesPerPairing, rounds, sprtMax: sprtCfg.maxGames, swissGames });
     const est = plan.games ? (plan.games * estimateGameMs(tc)) / Math.max(1, concurrency) : 0;
     const maxRounds = Math.max(1, selected.length - 1);
     const sprtOk = format !== 'sprt' || (selected.length === 2 && !!hero && Number(sprtCfg.elo1) > Number(sprtCfg.elo0));
@@ -196,6 +197,7 @@ export function TournamentSetup({ onStart }) {
             hero: format === 'gauntlet' ? hero : undefined,
             matchesPerPairing,
             rounds: Math.min(rounds, 50),
+            swissGames: format === 'swiss' ? swissGames : undefined,
             order,
             concurrency,
             openings: openingsConfig(),
@@ -212,7 +214,7 @@ export function TournamentSetup({ onStart }) {
             name,
             type: 'tournament',
             config: {
-                version: 3, format, matchesPerPairing, rounds, order, tcType, customInitial, customInc, timeUnit, openingMode, book, concurrency, engines: selected, hero,
+                version: 3, format, matchesPerPairing, rounds, swissGames, order, tcType, customInitial, customInc, timeUnit, openingMode, book, concurrency, engines: selected, hero,
                 limitMode, moveTimeSec, depth, nodes, openingFile, openingOrder, openingPlies, adjudication, sprtCfg,
             },
         });
@@ -226,6 +228,7 @@ export function TournamentSetup({ onStart }) {
         if (c.format && FORMATS[c.format]) setFormat(c.format);
         if (c.matchesPerPairing) setMatchesPerPairing(c.matchesPerPairing);
         if (c.rounds) setRounds(c.rounds);
+        setSwissGames(c.swissGames === 1 ? 1 : 2);
         if (c.order) setOrder(c.order);
         if (c.version >= 3) {
             setLimitMode(c.limitMode || 'clock');
@@ -294,7 +297,7 @@ export function TournamentSetup({ onStart }) {
             <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                     <h2 className="text-2xl lg:text-3xl font-bold text-foreground">Create Tournament</h2>
-                    <p className="text-muted-foreground mt-1 text-sm">Every match is two games from the same opening, one with each engine as White.</p>
+                    <p className="text-muted-foreground mt-1 text-sm">{format === 'swiss' && swissGames === 1 ? 'Each pairing plays one game; colours are balanced over the rounds.' : 'Every match is two games from the same opening, one with each engine as White.'}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <select onChange={loadPreset} value="" className="bg-black/30 border border-white/10 rounded-xl px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none">
@@ -407,9 +410,21 @@ export function TournamentSetup({ onStart }) {
                                 </Field>
                             )}
                             {format === 'swiss' && (
-                                <Field label="Rounds" hint={`Each round is one match (2 games) per engine. ${selected.length >= 2 ? `Up to ${maxRounds} rounds avoid rematches.` : ''}`}>
-                                    <Stepper value={rounds} setValue={setRounds} min={1} max={50} />
-                                </Field>
+                                <>
+                                    <Field label="Rounds" hint={`${swissGames === 1 ? 'Each round is one game per engine.' : 'Each round is one match (2 games) per engine.'} ${selected.length >= 2 ? `Up to ${maxRounds} rounds avoid rematches.` : ''}`}>
+                                        <Stepper value={rounds} setValue={setRounds} min={1} max={50} />
+                                    </Field>
+                                    <Field label="Games per pairing" hint={swissGames === 1 ? 'One game, a new opening each time. Colours are balanced over the rounds.' : 'Two games from the same opening, one with each colour.'}>
+                                        <Segmented
+                                            value={swissGames}
+                                            onChange={setSwissGames}
+                                            options={[
+                                                [2, '2 games (both colours)'],
+                                                [1, '1 game'],
+                                            ]}
+                                        />
+                                    </Field>
+                                </>
                             )}
                             {format === 'sprt' && (
                                 <>

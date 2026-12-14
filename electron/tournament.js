@@ -18,6 +18,7 @@ const { eloDiff, performance } = require('./ratings');
 //   gauntlet            one main engine plays every opponent N matches
 //   round_robin         every engine plays every other engine N matches
 //   swiss               R rounds; each round pairs engines on similar scores, one match each
+//                       (or, with "1 game per pairing", one game each, colours balanced)
 //   elimination         knockout bracket, each round a match (tiebreaks if level)
 //   double_elimination  knockout with a losers' bracket and a grand final (plus reset)
 //   sprt                two engines play game pairs until an SPRT decides whether the new one
@@ -415,10 +416,23 @@ class TournamentManager extends EventEmitter {
             if (!byeEngine) byeEngine = sorted[sorted.length - 1];
         }
         const pool = sorted.filter((e) => e !== byeEngine);
-        const pairs = pairSwiss(pool, (x, y) => table[x.path].opponents.includes(y.path));
+        const single = st.config.swissGames === 1;
+        const rematch = (x, y) => table[x.path].opponents.includes(y.path);
+        let pairs = pairSwiss(pool, rematch);
+        if (single) {
+            // with one game a pairing, avoid pairing two engines that both need the same colour
+            // (each had it twice running), as long as that costs no rematch
+            const clash = (x, y) => {
+                const a = swissColourDue(table[x.path].colours);
+                return a !== null && a === swissColourDue(table[y.path].colours);
+            };
+            const strict = pairSwiss(pool, (x, y) => rematch(x, y) || clash(x, y));
+            if (!strict.some(([x, y]) => rematch(x, y) || clash(x, y))) pairs = strict;
+        }
         for (const [x, y] of pairs) {
             const m = this.addMatch({ a: ref(x), b: ref(y), round: `Swiss Round ${st.round}`, swissRound: st.round });
-            this.addPair(m);
+            if (single) this.addSingle(m, swissWhiteFirst(table[x.path].colours, table[y.path].colours, st.round), '');
+            else this.addPair(m);
         }
         if (byeEngine) {
             const m = this.addMatch({ a: ref(byeEngine), b: ref(BYE), round: `Swiss Round ${st.round}`, swissRound: st.round });
@@ -428,7 +442,16 @@ class TournamentManager extends EventEmitter {
 
     swissTable(engines) {
         const t = {};
-        engines.forEach((e) => (t[e.path] = { points: 0, opponents: [], hadBye: false }));
+        engines.forEach((e) => (t[e.path] = { points: 0, opponents: [], hadBye: false, colours: [] }));
+        // the colours each engine has had, round by round (for single-game rounds)
+        for (const g of this.state.games) {
+            const m = this.state.matches[g.matchId];
+            if (!m || !m.a || !m.b || m.bye || g.status === 'pending') continue;
+            const white = g.aIsWhite ? m.a : m.b;
+            const black = g.aIsWhite ? m.b : m.a;
+            if (t[white.path]) t[white.path].colours.push('w');
+            if (t[black.path]) t[black.path].colours.push('b');
+        }
         for (const m of this.state.matches) {
             if (m.status !== 'done') continue;
             if (m.b && m.b.isBye) {
@@ -528,8 +551,9 @@ class TournamentManager extends EventEmitter {
         m.status = 'done';
         m.bye = true;
         if (this.state.config.type === 'swiss') {
-            // a bye counts as a won match
-            m.points = aBye ? { a: 0, b: 2 } : { a: 2, b: 0 };
+            // a bye counts as a won match (a won game when each pairing plays one game)
+            const won = this.state.config.swissGames === 1 ? 1 : 2;
+            m.points = aBye ? { a: 0, b: won } : { a: won, b: 0 };
         }
         m.winner = aBye && !bBye ? 'b' : 'a';
         if (this.isKnockout()) this.advanceKnockout(m);
@@ -815,6 +839,8 @@ function normaliseConfig(config) {
     const n = c.engines.length;
     const defaultRounds = Math.max(1, Math.min(n - 1, Math.ceil(Math.log2(Math.max(2, n))) + 1));
     c.rounds = Math.max(1, Math.min(50, parseInt(c.rounds, 10) || defaultRounds));
+    // Swiss: 2 games per pairing (one with each colour, the default) or 1
+    c.swissGames = Number(c.swissGames) === 1 ? 1 : 2;
     c.order = c.order === 'sequential' ? 'sequential' : 'interleaved';
     c.concurrency = Math.max(1, Math.min(16, parseInt(c.concurrency, 10) || 1));
     c.settings = c.settings || {};
@@ -893,6 +919,39 @@ function placeholder(sourceMatchId, sourceType, matches) {
 const isPlaceholder = (x) => !!(x && x.isPlaceholder);
 const seedOf = (x) => (x && x.seed) || 999;
 
+// Single-game Swiss: does the first (higher-ranked) engine of a pairing take White? The one that
+// has had White less often gets it; when that is even, the one that had Black last; when their
+// histories are the same, the higher-ranked engine takes White in odd rounds and Black in even
+// ones. A colour that is due (see swissColourDue) is given whenever the other engine allows it.
+function swissWhiteFirst(cx, cy, round) {
+    const bal = (c) => c.reduce((acc, x) => acc + (x === 'w' ? 1 : -1), 0);
+    // hard limits first: no colour three times running, and no colour two games ahead
+    const dx = swissColourDue(cx), dy = swissColourDue(cy);
+    if (dx && dx !== dy) return dx === 'w';
+    if (dy && dy !== dx) return dy === 'b';
+    const bx = bal(cx), by = bal(cy);
+    if (bx !== by) return bx < by;
+    const lx = cx[cx.length - 1], ly = cy[cy.length - 1];
+    if (lx !== ly) {
+        if (lx === 'b') return true;
+        if (ly === 'b') return false;
+        if (lx === undefined) return ly === 'w';
+        if (ly === undefined) return lx === 'b';
+    }
+    return round % 2 === 1;
+}
+
+// the colour an engine must have next in a single-game Swiss, or null: the other one after two
+// games running with the same colour, or after two more games with one colour than the other
+function swissColourDue(c) {
+    const n = c.length;
+    if (n >= 2 && c[n - 1] === c[n - 2]) return c[n - 1] === 'w' ? 'b' : 'w';
+    const bal = c.reduce((acc, x) => acc + (x === 'w' ? 1 : -1), 0);
+    if (bal >= 2) return 'b';
+    if (bal <= -2) return 'w';
+    return null;
+}
+
 // pair engines in order (best first), avoiding rematches where possible
 function pairSwiss(pool, played) {
     const best = { pairs: null };
@@ -950,7 +1009,7 @@ function estimateTotalGames(st) {
     const real = st.games.length;
     if (st.config.type === 'swiss') {
         const n = st.config.engines.length;
-        return Math.floor(n / 2) * 2 * st.totalRounds;
+        return Math.floor(n / 2) * (st.config.swissGames === 1 ? 1 : 2) * st.totalRounds;
     }
     if (st.config.type === 'elimination' || st.config.type === 'double_elimination') {
         // matches still waiting for their players will add at least two games each
@@ -1004,7 +1063,7 @@ function computeStandings(st) {
         if (!m.a || !m.b) continue;
         if (m.bye) {
             const r = rows[m.a.isBye ? m.b.path : m.a.path];
-            if (r && cfg.type === 'swiss') r.points += 2;
+            if (r && cfg.type === 'swiss') r.points += cfg.swissGames === 1 ? 1 : 2;
             continue;
         }
         for (const [side, other] of [['a', 'b'], ['b', 'a']]) {
@@ -1064,4 +1123,4 @@ function computeStandings(st) {
 
 const fmtPts = (x) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
 
-module.exports = { TournamentManager, normaliseConfig, computeStandings, pairSwiss, sampleBookLine };
+module.exports = { TournamentManager, normaliseConfig, computeStandings, pairSwiss, swissWhiteFirst, sampleBookLine };
