@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { Volume2, VolumeX, X, Palette, Check } from 'lucide-react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
+import { Volume2, VolumeX, X, Palette, Check, Languages } from 'lucide-react';
+import { LANGUAGES, getLanguage, setLanguage, subscribeLanguage } from '../i18n';
 import { audio } from '../utils/audio';
 import { THEMES, BOARDS, PIECE_SETS, useAppearance, setAppearance } from '../appearance';
 import { PieceIcon } from './PieceIcons';
 
 export function SettingsModal({ onClose }) {
     const look = useAppearance();
+    const lang = useSyncExternalStore(subscribeLanguage, getLanguage);
     const [enabled, setEnabled] = useState(true);
     const [volume, setVolume] = useState(1.0);
 
@@ -36,6 +38,23 @@ export function SettingsModal({ onClose }) {
                 </div>
 
                 <div className="space-y-6">
+                    <div>
+                        <h3 className="font-bold mb-3 text-muted-foreground uppercase tracking-widest text-xs flex items-center gap-2"><Languages size={14} /> Language</h3>
+                        <div className="flex flex-wrap gap-2">
+                            {Object.entries(LANGUAGES).map(([code, l]) => (
+                                <button
+                                    key={code}
+                                    type="button"
+                                    data-no-i18n
+                                    onClick={() => setLanguage(code)}
+                                    className={`px-3 py-2 rounded-xl border text-sm font-semibold transition-all ${lang === code ? 'border-primary/60 bg-primary/10 text-primary' : 'border-white/10 bg-black/20 text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}
+                                >
+                                    {l.label}
+                                </button>
+                            ))}
+                        </div>
+                        {LANGUAGES[lang] && LANGUAGES[lang].note && <p className="text-[11px] text-muted-foreground mt-2" data-no-i18n>{LANGUAGES[lang].note}</p>}
+                    </div>
                     <div>
                         <h3 className="font-bold mb-3 text-muted-foreground uppercase tracking-widest text-xs">Appearance</h3>
                         <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-5 items-start">
