@@ -15,7 +15,7 @@ Run automated tournaments between any number of UCI or WinBoard chess engines. E
 
 - **Gauntlet**: one main engine plays every opponent as many matches as you choose. For example, 2 opponents x 1 match = 2 matches = 4 games. Ideal for testing a new version of your engine against a field.
 - **Round Robin**: everyone plays everyone, with a full standings table and cross table.
-- **Swiss**: a set number of rounds, pairing engines on similar scores without rematches. Ties are split by Buchholz, then Sonneborn-Berger.
+- **Swiss**: a set number of rounds, pairing engines on similar scores without rematches. Each pairing plays a 2-game match, or a single game with colours balanced over the rounds. Ties are split by Buchholz, then Sonneborn-Berger.
 - **Knockout** and **Double Knockout**: a level match goes to two more 2-game tiebreaks, then sudden-death games, so a draw never decides who goes through.
 - **SPRT Test**: is a new build of your engine stronger? Two engines play game pairs until a sequential probability ratio test accepts H0 or H1, the way Fishtest and OpenBench test engines (see below).
 
@@ -106,6 +106,10 @@ You may also find the Coliseum folder in your AppData.
 AggroChess and Stockfish come with Coliseum on both systems. On Linux, the engines and books you add are kept in `~/.config/coliseum`. Linux engines are regular executable programs (no `.exe`).
 
 Coliseum checks for updates by itself. When a new version is out it downloads in the background, and you can install it with one click when it's ready.
+
+## Languages
+
+Coliseum can be shown in English or Czech (Settings → Language), and it starts in Czech on a Czech system. A translation is a single JSON file, so adding a language or correcting one is easy: see [docs/TRANSLATING.md](docs/TRANSLATING.md).
 
 ## Building from source
 
