@@ -3,8 +3,10 @@ import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
 import { initAppearance } from './appearance'
+import { initI18n } from './i18n'
 
 initAppearance();
+initI18n();
 
 class ErrorBoundary extends React.Component {
     constructor(props) {
