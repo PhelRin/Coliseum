@@ -712,7 +712,7 @@ export function TournamentSetup({ onStart }) {
                             disabled={!canStart}
                             className="w-full py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 transition-all bg-primary text-black hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
                         >
-                            <Play size={18} className="fill-current" /> Start {FORMATS[format].title}
+                            <Play size={18} className="fill-current" /> {`Start ${FORMATS[format].title}`}
                         </button>
                         {!canStart && (
                             <p className="text-[11px] text-center text-muted-foreground">{startHint}</p>

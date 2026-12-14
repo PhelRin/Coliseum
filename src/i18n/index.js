@@ -44,7 +44,7 @@ function build(dict) {
                 const m = /^\{(\d)\}$/.exec(p);
                 if (m) {
                     order.push(Number(m[1]));
-                    return '(.+?)';
+                    return '(.*?)';
                 }
                 return escapeRe(p);
             }).join('');
