@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Trophy, Users, GitMerge, Clock, Play, Settings, X, Check, FolderOpen, Search, Trash2, Swords, Repeat, Star, BookOpen, Cpu, Info, Crown, FlaskConical, Gavel, AlertCircle } from 'lucide-react';
 import { PromptModal } from './PromptModal';
 import { getRatingTier } from './EngineStatsModal';
+import { EngineLogo } from './EngineLogo';
 
 export const FORMATS = {
     gauntlet: { title: 'Gauntlet', desc: 'One main engine plays every opponent, as many matches as you like.', icon: Swords },
@@ -523,7 +524,7 @@ export function TournamentSetup({ onStart }) {
                                                 {on && <Check size={13} className="text-black" strokeWidth={3} />}
                                             </div>
                                             <div className="min-w-0 flex-1">
-                                                <div className="font-semibold text-sm text-foreground truncate" title={engineName(e)}>{engineName(e)}</div>
+                                                <div className="font-semibold text-sm text-foreground truncate flex items-center gap-2" title={engineName(e)}><EngineLogo path={e.path} height={16} /><span className="truncate">{engineName(e)}</span></div>
                                                 <div className="flex items-center gap-1.5 mt-0.5">
                                                     <span className="text-[11px] font-mono text-primary">{r}</span>
                                                     <span className={`text-[8px] uppercase tracking-wider px-1.5 py-0.5 rounded border ${tier.badgeClass}`}>{tier.title}</span>

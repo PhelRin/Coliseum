@@ -500,6 +500,7 @@ function SidebarItem({ active, onClick, icon, label, isSidebarCollapsed }) {
 }
 
 import { EngineConfigModal } from './components/EngineConfigModal';
+import { LogoOrInitials } from './components/EngineLogo';
 
 // "Engines & Books": the engines and the opening books, as two tabs on one page
 function EnginesAndBooks() {
@@ -616,7 +617,7 @@ function EnginesView() {
                 try {
                     await window.electronAPI.setStore('engineCareerStats', {});
                     fetchEngines();
-                    alert("All local engine ratings have been reset to 1500.");
+                    alert("All local engine ratings have been reset to their starting Elo (1500, or the one set in the engine's settings).");
                 } catch (e) {
                     console.error("Failed to reset all engine stats:", e);
                 }
@@ -630,7 +631,10 @@ function EnginesView() {
             {editingEngine && (
                 <EngineConfigModal
                     engine={editingEngine}
-                    onClose={() => setEditingEngine(null)}
+                    onClose={() => {
+                        setEditingEngine(null);
+                        fetchEngines(); // a new starting Elo shows on the card straight away
+                    }}
                 />
             )}
 
@@ -690,7 +694,7 @@ function EnginesView() {
                                 </div>
                                 <div className="flex items-center gap-4 mb-4">
                                     <div className={`w-12 h-12 rounded-xl bg-gradient-to-br from-gray-800 to-black border border-white/10 flex items-center justify-center font-bold text-xl shadow-inner font-mono shrink-0 ${engine.missing ? 'text-red-400/70' : 'text-primary'}`}>
-                                        {engine.name.substring(0, 2).toUpperCase()}
+                                        <LogoOrInitials path={engine.path} name={engine.name} />
                                     </div>
                                     <div className="overflow-hidden min-w-0 flex-1">
                                         <h4 className="font-bold text-foreground truncate" title={engine.path}>{engine.name}</h4>

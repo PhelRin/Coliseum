@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChessBoard } from '../ChessBoard';
 import { useElementSize, liveClock, formatClock, formatScore, engineLabel } from './useLive';
+import { EngineLogo } from '../EngineLogo';
 
 const turnOf = (fen) => (fen && fen.split(' ')[1] === 'b' ? 'b' : 'w');
 
@@ -10,6 +11,7 @@ function PlayerStrip({ player, color, clock, active, result, score, depth, showS
     return (
         <div className={`flex items-center gap-2 min-w-0 px-2 py-1.5 rounded-lg ${active ? 'bg-white/[0.06]' : ''}`}>
             <span className={`w-3 h-3 rounded-sm shrink-0 border ${color === 'w' ? 'bg-zinc-100 border-zinc-300' : 'bg-zinc-800 border-zinc-600'}`} />
+            <EngineLogo path={player && player.path} height={16} />
             <span className="truncate font-semibold text-sm text-foreground min-w-0" title={engineLabel(player)}>{engineLabel(player)}</span>
             {typeof player?.elo === 'number' && <span className="text-[10px] font-mono text-muted-foreground shrink-0">{player.elo}</span>}
             {result && (

@@ -7,6 +7,7 @@ import { EvalBar } from './EvalBar';
 import { audio } from '../utils/audio';
 import { getRatingTier } from './EngineStatsModal';
 import { useElementSize, formatClock } from './live/useLive';
+import { EngineLogo } from './EngineLogo';
 
 // casual: a person playing an engine (Play tab) - no engine arrows, eval bar, panels or logs
 export function Arena({ matchParams, onBack = () => { }, shouldStart = true, isTournament = false, hideWhitePanel = false, hideBlackPanel = false, isTwitch = false, casual = false, onReview = null }) {
@@ -306,7 +307,7 @@ export function Arena({ matchParams, onBack = () => { }, shouldStart = true, isT
             <div className="flex-1 min-h-0 flex gap-4">
                 {showWhitePanel && (
                     <div className="w-[260px] 2xl:w-[300px] shrink-0 min-h-0">
-                        <EnginePanel name={labelFor('w')} info={whiteInfo} color="white" time={clocks.w} rating={ratingFor('w')} active={!matchResult && turn === 'w'} />
+                        <EnginePanel name={labelFor('w')} path={matchParams.whitePath} info={whiteInfo} color="white" time={clocks.w} rating={ratingFor('w')} active={!matchResult && turn === 'w'} />
                     </div>
                 )}
 
@@ -368,7 +369,7 @@ export function Arena({ matchParams, onBack = () => { }, shouldStart = true, isT
 
                 {showBlackPanel && (
                     <div className="w-[260px] 2xl:w-[300px] shrink-0 min-h-0">
-                        <EnginePanel name={labelFor('b')} info={blackInfo} color="black" time={clocks.b} rating={ratingFor('b')} active={!matchResult && turn === 'b'} />
+                        <EnginePanel name={labelFor('b')} path={matchParams.blackPath} info={blackInfo} color="black" time={clocks.b} rating={ratingFor('b')} active={!matchResult && turn === 'b'} />
                     </div>
                 )}
             </div>
@@ -388,7 +389,7 @@ function formatEval(score, side) {
 
 // EvalBar was extracted to ./EvalBar.jsx
 
-function EnginePanel({ name, info, color, time, rating, active }) {
+function EnginePanel({ name, path, info, color, time, rating, active }) {
     const formatTime = (ms) => {
         if (ms === -1) return '∞';
         const totalSec = Math.max(0, Math.ceil(ms / 1000));
@@ -406,7 +407,10 @@ function EnginePanel({ name, info, color, time, rating, active }) {
             <div className="bg-black/20 p-4 border-b border-white/5">
                 <div className="flex justify-between items-start mb-4">
                     <div className="min-w-0 flex-1 pr-2">
-                        <h3 className="font-bold text-lg truncate text-foreground" title={name}>{name}</h3>
+                        <h3 className="font-bold text-lg truncate text-foreground flex items-center gap-2" title={name}>
+                            <EngineLogo path={path} height={22} />
+                            <span className="truncate">{name}</span>
+                        </h3>
                         {rating !== undefined && tier && (
                             <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                                 <span className="text-xs font-mono text-primary font-bold">{rating} ELO</span>

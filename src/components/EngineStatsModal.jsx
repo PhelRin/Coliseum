@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Trophy, Activity, RotateCcw, TrendingUp, Shield, Zap } from 'lucide-react';
+import { LogoOrInitials } from './EngineLogo';
 
 export function getRatingTier(rating) {
     if (rating < 1600) return { title: 'Amateur', badgeClass: 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20' };
@@ -167,7 +168,7 @@ export function EngineStatsModal({ engine, onClose }) {
                 <div className="flex items-center justify-between p-6 border-b border-white/5 bg-black/20 shrink-0">
                     <div className="flex items-center gap-4">
                         <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary/10 to-primary/30 border border-primary/20 flex items-center justify-center text-primary font-mono font-bold text-2xl shadow-inner shadow-primary/10 shrink-0">
-                            {engine.name.substring(0, 2).toUpperCase()}
+                            <LogoOrInitials path={engine.path} name={engine.name} size={48} />
                         </div>
                         <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">

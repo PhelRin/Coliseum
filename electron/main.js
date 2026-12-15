@@ -15,6 +15,7 @@ const { TournamentManager } = require('./tournament');
 const { EloManager } = require('./elo-manager');
 const { ConfigManager } = require('./config-manager');
 const { Career } = require('./career');
+const { EngineLogos } = require('./engine-logos');
 const { EasRunner } = require('./eas');
 const { TournamentArchive } = require('./tournament-archive');
 const { fetchOnlineGames } = require('./online-games');
@@ -33,6 +34,7 @@ let eloManager;
 let easRunner;
 let configManager;
 const career = new Career();
+const engineLogos = new EngineLogos();
 
 const { isEngineFile, looksLikeEngine, isWin, ENGINE_HINT } = require('./engine-files');
 
@@ -215,6 +217,7 @@ const createWindow = () => {
         linkedEngines.upgrade(); // engines linked before 4.0.4 (see linked-engines.js)
         tournamentArchive = new TournamentArchive(store, path.join(app.getPath('userData'), 'tournaments'));
         career.setStore(store);
+        engineLogos.init(store, app.getPath('userData'));
         // fill in error bars / migrate ratings from older versions
         try {
             career.recompute();
@@ -333,6 +336,7 @@ const createWindow = () => {
     ipcMain.handle('relink-engine', (_, { oldPath, newPath } = {}) => linkedEngines.relink(oldPath, newPath, (from, to) => {
         career.renameEngine(from, to);
         configManager.renameEngine(from, to);
+        engineLogos.renameEngine(from, to);
     }));
     ipcMain.handle('list-linked-engines', () => linkedEngines.list());
     // "run a copy" for an engine that is being developed (see linked-engines.js)
@@ -508,8 +512,10 @@ const createWindow = () => {
             }
             Object.values(after).forEach((e) => {
                 if (e && reset.includes(e.path)) {
-                    e.baseRating = 1500;
-                    e.rating = 1500;
+                    // back to its starting rating (the one set by hand, if there is one)
+                    const set = career.getBaseRating(e.path);
+                    e.baseRating = set === null ? 1500 : set;
+                    e.rating = e.baseRating;
                     e.ratingError = null;
                 }
             });
@@ -522,6 +528,26 @@ const createWindow = () => {
     });
     ipcMain.handle('get-system-info', () => ({ cpus: os.cpus().length }));
     ipcMain.handle('career-set-anchor', (_, anchor) => career.setAnchor(anchor));
+    // engine logos (see engine-logos.js)
+    ipcMain.handle('engine-logos-get', (_, paths) => engineLogos.getMany(paths));
+    ipcMain.handle('engine-logo-info', (_, enginePath) => engineLogos.info(enginePath));
+    ipcMain.handle('engine-logo-pick', async (_, enginePath) => {
+        const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+            title: 'Choose a logo',
+            properties: ['openFile'],
+            filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'bmp', 'gif', 'webp', 'svg'] }],
+        });
+        if (canceled || !filePaths || !filePaths[0]) return { cancelled: true, ...engineLogos.info(enginePath) };
+        try {
+            return engineLogos.setFromFile(enginePath, filePaths[0]);
+        } catch (e) {
+            return { error: e.message, ...engineLogos.info(enginePath) };
+        }
+    });
+    ipcMain.handle('engine-logo-remove', (_, enginePath) => engineLogos.remove(enginePath));
+    ipcMain.handle('engine-logo-use-beside', (_, enginePath) => engineLogos.useBeside(enginePath));
+    ipcMain.handle('career-get-base-rating', (_, enginePath) => career.getBaseRating(enginePath));
+    ipcMain.handle('career-set-base-rating', (_, { path: enginePath, name, rating }) => career.setBaseRating(enginePath, name, rating));
 
     // Config Controls
     ipcMain.handle('get-engine-options', async (_, enginePath) => {

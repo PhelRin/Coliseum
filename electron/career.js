@@ -9,6 +9,8 @@ const { computeRatings } = require('./ratings');
 
 const MAX_RESULTS = 20000; // keep the store small; very old games drop off first
 const MAX_HISTORY = 100;
+const MIN_BASE = 0;
+const MAX_BASE = 4000;
 
 function emptyStats() {
     return {
@@ -39,19 +41,60 @@ class Career {
         return this.recompute();
     }
 
+    /**
+     * Starting ratings set by hand ({ path: { rating, name } }). They are a setting, not part of
+     * the record: resetting an engine's stats keeps its starting rating.
+     */
+    getBaseRatings() {
+        return (this.store && this.store.get('engineBaseRatings')) || {};
+    }
+
+    getBaseRating(path) {
+        const b = this.getBaseRatings()[path];
+        return b && Number.isFinite(Number(b.rating)) ? Math.round(Number(b.rating)) : null;
+    }
+
+    /**
+     * Where an engine's rating starts (null = the usual 1500). Unlike an anchor it is not fixed:
+     * it is the centre the engine's rating fit starts from, and its games move it from there.
+     */
+    setBaseRating(path, name, rating) {
+        if (!this.store || !path) return null;
+        const all = this.store.get('engineCareerStats') || {};
+        const bases = { ...this.getBaseRatings() };
+        const r = rating === null || rating === undefined || rating === '' ? NaN : Number(rating);
+        if (Number.isFinite(r)) {
+            bases[path] = { rating: Math.max(MIN_BASE, Math.min(MAX_BASE, Math.round(r))), name: name || (all[path] && all[path].name) || path };
+        } else {
+            delete bases[path];
+            if (all[path]) all[path].baseRating = 1500;
+        }
+        this.store.set('engineBaseRatings', bases);
+        this.store.set('engineCareerStats', all);
+        this.recompute();
+        return this.getBaseRating(path);
+    }
+
     ensureEngine(all, path, name) {
+        const set = this.getBaseRating(path);
         if (!all[path]) {
+            const start = set === null ? 1500 : set;
             all[path] = {
                 name: name || path,
                 path,
-                rating: 1500,
-                baseRating: 1500,
-                ratingHistory: [{ timestamp: Date.now(), rating: 1500, opponent: 'Initial Setup', result: 'none' }],
+                rating: start,
+                baseRating: start,
+                ratingHistory: [{ timestamp: Date.now(), rating: start, opponent: 'Initial Setup', result: 'none' }],
                 stats: emptyStats(),
             };
         }
         const e = all[path];
         if (name) e.name = name;
+        if (set !== null) {
+            e.baseRating = set;
+            // an engine without games yet starts its rating chart at the new starting rating
+            if (!(e.stats && e.stats.gameCount) && Array.isArray(e.ratingHistory) && e.ratingHistory.length === 1) e.ratingHistory[0].rating = set;
+        }
         // engines rated by an older version of Coliseum keep their rating as their starting point
         if (typeof e.baseRating !== 'number') e.baseRating = typeof e.rating === 'number' ? e.rating : 1500;
         if (!e.stats) e.stats = emptyStats();
@@ -134,6 +177,8 @@ class Career {
         if (!this.store) return {};
         const all = this.store.get('engineCareerStats') || {};
         Object.values(all).forEach((e) => this.ensureEngine(all, e.path, e.name));
+        // engines given a starting rating show it before their first game (and after a reset)
+        Object.entries(this.getBaseRatings()).forEach(([p, b]) => this.ensureEngine(all, p, all[p] ? all[p].name : b && b.name));
         const ratings = this.fit(all, this.store.get('gameResults') || []);
         this.apply(all, ratings);
         this.store.set('engineCareerStats', all);
@@ -145,6 +190,7 @@ class Career {
         if (!this.store) return;
         this.store.set('engineCareerStats', {});
         this.store.set('gameResults', []);
+        this.recompute(); // engines with a starting rating set by hand start from it again
     }
 
     /** A linked engine moved to a new file: its record, games and anchor go with it. */
@@ -164,6 +210,12 @@ class Career {
         }
         const anchor = this.getAnchor();
         if (anchor && anchor.path === oldPath) this.store.set('ratingAnchor', { ...anchor, path: newPath });
+        const bases = this.getBaseRatings();
+        if (bases[oldPath] && !bases[newPath]) {
+            const moved = { ...bases, [newPath]: bases[oldPath] };
+            delete moved[oldPath];
+            this.store.set('engineBaseRatings', moved);
+        }
         this.recompute();
     }
 
