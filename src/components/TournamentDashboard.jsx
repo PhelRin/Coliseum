@@ -4,6 +4,7 @@ import { LiveGameCard } from './live/LiveGameCard';
 import { useLiveGames, useNow } from './live/useLive';
 import { FORMATS } from './TournamentSetup';
 import { EasCard } from './eas/EasCard';
+import { EngineLogo } from './EngineLogo';
 
 const fmtPts = (x) => (x === undefined || x === null ? '–' : Number.isInteger(x) ? String(x) : x.toFixed(1));
 const resultText = (w) => (w === 'white' ? '1-0' : w === 'black' ? '0-1' : w === 'draw' ? '½-½' : '–');
@@ -317,7 +318,7 @@ function GauntletTable({ g }) {
                         {g.opponents.map((o) => (
                             <tr key={o.path} className="border-t border-white/5">
                                 <td className="px-4 py-2.5 max-w-[220px]">
-                                    <div className="font-semibold text-foreground truncate" title={o.name}>{o.name}</div>
+                                    <div className="font-semibold text-foreground truncate flex items-center gap-2" title={o.name}><EngineLogo path={o.path} height={16} /><span className="truncate">{o.name}</span></div>
                                     <div className="text-[11px] text-muted-foreground">{fmtPts(o.points)} / {o.games} · {o.games ? Math.round((o.points / o.games) * 100) : 0}%</div>
                                 </td>
                                 <td className="px-2 py-2.5 text-right font-mono text-xs text-muted-foreground hidden sm:table-cell">{o.rating ?? '–'}</td>
@@ -452,7 +453,7 @@ function StandingsTable({ rows, type }) {
                             <tr key={r.path} className={`border-t border-white/5 ${i === 0 && r.played ? 'bg-primary/[0.04]' : ''}`}>
                                 <td className="pl-4 pr-1 py-2.5 font-mono text-xs text-muted-foreground">{i === 0 && r.played ? <Medal size={14} className="text-yellow-400" /> : i + 1}</td>
                                 <td className="px-2 py-2.5 max-w-[240px]">
-                                    <div className="font-semibold text-foreground truncate" title={r.name}>{r.name}</div>
+                                    <div className="font-semibold text-foreground truncate flex items-center gap-2" title={r.name}><EngineLogo path={r.path} height={16} /><span className="truncate">{r.name}</span></div>
                                     <div className="text-[11px] text-muted-foreground">{r.played} games</div>
                                 </td>
                                 <td className="px-2 py-2.5 text-right font-mono font-bold text-foreground">{fmtPts(r.points)}</td>
@@ -486,7 +487,7 @@ function CrossTable({ rows }) {
                     <tbody>
                         {rows.map((r, i) => (
                             <tr key={r.path} className="border-t border-white/5">
-                                <td className="px-3 py-1.5 whitespace-nowrap text-foreground" title={r.name}><span className="font-mono text-muted-foreground mr-2">{i + 1}</span>{short(r.name)}</td>
+                                <td className="px-3 py-1.5 whitespace-nowrap text-foreground" title={r.name}><span className="inline-flex items-center gap-1.5"><span className="font-mono text-muted-foreground mr-0.5">{i + 1}</span><EngineLogo path={r.path} height={14} />{short(r.name)}</span></td>
                                 {rows.map((c) => {
                                     if (c.path === r.path) return <td key={c.path} className="bg-white/[0.03]" />;
                                     const v = r.vs.find((x) => x.path === c.path);
@@ -563,6 +564,7 @@ function BracketMatch({ m }) {
         return (
             <div className={`flex items-center gap-2 px-2.5 py-1.5 ${won ? 'bg-primary/10' : ''}`}>
                 {e && e.seed && !ph && <span className="text-[9px] font-mono text-muted-foreground w-3 shrink-0">{e.seed}</span>}
+                {e && !ph && !e.isBye && <EngineLogo path={e.path} height={13} />}
                 <span className={`truncate text-xs flex-1 min-w-0 ${ph || (e && e.isBye) ? 'text-muted-foreground/50 italic' : won ? 'text-primary font-semibold' : lost ? 'text-muted-foreground line-through decoration-white/20' : 'text-foreground'}`} title={e ? e.name : ''}>
                     {e ? e.name : '—'}
                 </span>
@@ -591,9 +593,9 @@ function RecentGames({ games }) {
             <div className="divide-y divide-white/5">
                 {games.map((g) => (
                     <div key={g.id} className="flex items-center gap-3 px-4 py-2 text-sm min-w-0">
-                        <span className="flex-1 min-w-0 truncate text-right text-foreground" title={g.white.name}>{g.white.name}</span>
+                        <span className="flex-1 min-w-0 flex items-center justify-end gap-2" title={g.white.name}><span className="truncate text-foreground">{g.white.name}</span><EngineLogo path={g.white.path} height={14} /></span>
                         <span className={`font-mono text-xs px-2 py-0.5 rounded shrink-0 ${g.result.winner === 'draw' ? 'bg-white/5 text-muted-foreground' : 'bg-primary/10 text-primary'}`}>{resultText(g.result.winner)}</span>
-                        <span className="flex-1 min-w-0 truncate text-foreground" title={g.black.name}>{g.black.name}</span>
+                        <span className="flex-1 min-w-0 flex items-center gap-2" title={g.black.name}><EngineLogo path={g.black.path} height={14} /><span className="truncate text-foreground">{g.black.name}</span></span>
                         <span className="hidden md:block w-40 truncate text-[11px] text-muted-foreground" title={g.result.reason}>{g.result.reason}</span>
                     </div>
                 ))}

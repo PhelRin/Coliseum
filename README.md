@@ -37,7 +37,7 @@ How aggressively does an engine win? The **Aggressiveness** tab runs the **Engin
 Score the last tournament, any PGN file or your Quick Match archive, either for one main engine (the tool's gauntlet version) or for every engine. Each engine's score is split into its parts and its sacrifices broken down by size. Games the tool marks as interesting wins open straight in Game Review. Every report is kept, so you can compare runs, and a finished tournament has a **Run EAS** button of its own. The tool's full report is always shown next to Coliseum's summary, so nothing is reinterpreted. The EAS tool runs on Windows.
 
 ### Elo Estimation
-Pick some engines and let them play each other non-stop. Their ratings are worked out from every game they have played, with a ± range that narrows as more games come in, a chart of how the ratings moved, and an optional anchor (fix one engine you know the strength of, and the rest are measured against it).
+Pick some engines and let them play each other non-stop. Their ratings are worked out from every game they have played, with a ± range that narrows as more games come in, a chart of how the ratings moved, and an optional anchor (fix one engine you know the strength of, and the rest are measured against it). Without an anchor, each engine's rating starts from its starting Elo (1500 unless you set it in the engine's settings) and moves with its games.
 
 ![Elo estimation with ratings, error bars and a rating chart](docs/screenshots/elo_estimation.png)
 
@@ -58,7 +58,7 @@ The **Engines & Books** page has a tab for your Polyglot (.bin) opening books. E
 ![Exploring an opening book](docs/screenshots/books.png)
 
 ### Engine Management (UCI and WinBoard)
-Coliseum works out by itself whether an engine speaks UCI or WinBoard (xboard), and you can also set it by hand. WinBoard engines play in tournaments, SPRT tests, Elo estimation and games; analysis, Game Review and the Tactics Trainer use UCI engines. Import any engine by dropping it into the app, or link it by path so Coliseum uses it from its own folder (handy for engine developers: rebuild any time, and Coliseum runs the newest build). Tweak its options and save custom configurations. Coliseum keeps a career record for every engine: wins, draws, losses, results as White and Black, and its rating over time.
+Coliseum works out by itself whether an engine speaks UCI or WinBoard (xboard), and you can also set it by hand. WinBoard engines play in tournaments, SPRT tests, Elo estimation and games; analysis, Game Review and the Tactics Trainer use UCI engines. Import any engine by dropping it into the app, or link it by path so Coliseum uses it from its own folder (handy for engine developers: rebuild any time, and Coliseum runs the newest build). Tweak its options and save custom configurations, give it a logo (or let Coliseum pick up the one shipped beside it, Arena style), and set the Elo its rating starts from. Coliseum keeps a career record for every engine: wins, draws, losses, results as White and Black, and its rating over time.
 
 ![Local engines with their ratings](docs/screenshots/local_engines.png)
 

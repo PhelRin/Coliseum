@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, X, Save, RotateCcw } from 'lucide-react';
+import { Settings, X, Save, RotateCcw, Gauge, Image as ImageIcon } from 'lucide-react';
+import { setEngineLogo } from './EngineLogo';
 import { defaultValue, startValue, isChanged, changedValues } from '../utils/engineOptionValues';
 
 export function EngineConfigModal({ engine, onClose }) {
@@ -10,6 +11,22 @@ export function EngineConfigModal({ engine, onClose }) {
     const [link, setLink] = useState(null); // { linked, copy }: for a linked engine, whether it runs as a copy
     const [loadError, setLoadError] = useState(null);
     const [reload, setReload] = useState(0);
+    // starting Elo set by hand: '' = the usual 1500
+    const [baseElo, setBaseElo] = useState('');
+    const [savedBaseElo, setSavedBaseElo] = useState('');
+    // logo: { url, source: 'manual' | 'auto' | null, autoAvailable }
+    const [logo, setLogo] = useState(null);
+    const [logoError, setLogoError] = useState(null);
+
+    const logoAction = async (channel) => {
+        if (!window.electronAPI || !engine) return;
+        setLogoError(null);
+        const info = await window.electronAPI.invoke(channel, engine.path);
+        if (!info) return;
+        if (info.error) setLogoError(info.error);
+        setLogo(info);
+        setEngineLogo(engine.path, info.url);
+    };
 
     const changeProtocol = async (mode) => {
         if (!window.electronAPI) return;
@@ -23,6 +40,18 @@ export function EngineConfigModal({ engine, onClose }) {
         setLink((l) => ({ ...(l || { linked: true }), copy }));
         setReload((n) => n + 1);
     };
+
+    useEffect(() => {
+        if (!window.electronAPI || !engine) return;
+        Promise.resolve(window.electronAPI.invoke('engine-logo-info', engine.path)).then((i) => setLogo(i || null)).catch(() => setLogo(null));
+        Promise.resolve(window.electronAPI.invoke('career-get-base-rating', engine.path))
+            .then((r) => {
+                const v = typeof r === 'number' ? String(r) : '';
+                setBaseElo(v);
+                setSavedBaseElo(v);
+            })
+            .catch(() => {});
+    }, [engine]);
 
     // asked on its own, so the switch is there even for an engine that doesn't start
     useEffect(() => {
@@ -77,7 +106,11 @@ export function EngineConfigModal({ engine, onClose }) {
     // when it starts. An engine with nothing changed is started exactly as it is by hand.
     const handleSave = async () => {
         if (window.electronAPI) {
-            await window.electronAPI.saveEngineOptions(engine.path, changedValues(options, values), options);
+            if (options.length > 0) await window.electronAPI.saveEngineOptions(engine.path, changedValues(options, values), options);
+            if (baseElo.trim() !== savedBaseElo) {
+                const n = parseInt(baseElo, 10);
+                await window.electronAPI.invoke('career-set-base-rating', { path: engine.path, name: engine.name, rating: Number.isFinite(n) ? n : null });
+            }
             onClose();
         }
     };
@@ -121,6 +154,61 @@ export function EngineConfigModal({ engine, onClose }) {
                                     {label}
                                 </button>
                             ))}
+                        </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-xl p-3">
+                        <div className="min-w-0 flex-1">
+                            <div className="text-sm font-medium text-foreground flex items-center gap-2">
+                                <Gauge size={14} className="text-primary" />
+                                Starting Elo
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                                Where this engine's rating starts (empty: 1500). Its games still move it, unlike an anchor.
+                            </div>
+                        </div>
+                        <input
+                            type="number"
+                            min="0"
+                            max="4000"
+                            step="50"
+                            value={baseElo}
+                            placeholder="1500"
+                            onChange={(e) => setBaseElo(e.target.value)}
+                            className="w-28 bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-right font-mono text-sm focus:border-primary outline-none"
+                        />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-xl p-3">
+                        <div className="min-w-0 flex-1">
+                            <div className="text-sm font-medium text-foreground flex items-center gap-2">
+                                <ImageIcon size={14} className="text-primary" />
+                                Logo
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                                {logo && logo.source === 'auto'
+                                    ? 'Found next to the engine. Shown in the engine list, on the board and in tournaments.'
+                                    : 'Shown in the engine list, on the board and in tournaments. PNG, JPG, BMP, GIF, WebP or SVG.'}
+                            </div>
+                            {logoError && <div className="text-xs text-red-400 mt-1">{logoError}</div>}
+                        </div>
+                        <div className="flex items-center gap-2">
+                            {logo && logo.url && (
+                                <div className="h-10 px-2 rounded-lg bg-black/40 border border-white/10 flex items-center">
+                                    <img src={logo.url} alt="" className="max-h-8 max-w-[120px] object-contain" />
+                                </div>
+                            )}
+                            <button type="button" onClick={() => logoAction('engine-logo-pick')} className="px-3 py-2 rounded-lg text-xs font-semibold bg-white/5 hover:bg-white/10 border border-white/10">
+                                {logo && logo.url ? 'Change…' : 'Choose image…'}
+                            </button>
+                            {logo && logo.url && (
+                                <button type="button" onClick={() => logoAction('engine-logo-remove')} className="px-3 py-2 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-white/5">
+                                    Remove
+                                </button>
+                            )}
+                            {logo && logo.source !== 'auto' && logo.autoAvailable && (
+                                <button type="button" onClick={() => logoAction('engine-logo-use-beside')} className="px-3 py-2 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-white/5">
+                                    Use the one next to the engine
+                                </button>
+                            )}
                         </div>
                     </div>
                     {link && link.linked && (

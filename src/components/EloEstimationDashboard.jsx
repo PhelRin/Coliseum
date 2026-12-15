@@ -6,6 +6,7 @@ import { useLiveGames, useNow } from './live/useLive';
 import { Section, Field, Stepper, Segmented, DEFAULT_ADJUDICATION } from './TournamentSetup';
 import { getRatingTier } from './EngineStatsModal';
 import { WDL } from './TournamentDashboard';
+import { EngineLogo } from './EngineLogo';
 
 // categorical colours for the dark surface, assigned in a fixed order and kept per engine
 const SERIES = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#008300', '#9085e9', '#e66767'];
@@ -190,8 +191,9 @@ export function EloEstimationDashboard() {
                                         <div key={e.path} onClick={() => toggle(e.path)} className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors ${on ? 'bg-primary/[0.06]' : 'hover:bg-white/[0.03]'}`}>
                                             <div className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${on ? 'bg-primary border-primary' : 'border-white/20'}`}>{on && <Check size={13} className="text-black" strokeWidth={3} />}</div>
                                             <div className="min-w-0 flex-1">
-                                                <div className="font-semibold text-sm truncate text-foreground" title={nameOf(e)}>
-                                                    {nameOf(e)}
+                                                <div className="font-semibold text-sm truncate text-foreground flex items-center gap-2" title={nameOf(e)}>
+                                                    <EngineLogo path={e.path} height={16} />
+                                                    <span className="truncate">{nameOf(e)}</span>
                                                     {anchor && anchor.path === e.path && <Anchor size={11} className="inline ml-1.5 text-primary" />}
                                                 </div>
                                                 <div className={`text-[11px] ${conf.cls}`}>{conf.label} · {games} game{games === 1 ? '' : 's'}</div>
@@ -370,6 +372,7 @@ function LiveView({ status, logs, live, now, chartSet, setChartSet, onBack }) {
                                         <div className="min-w-0">
                                             <button onClick={() => toggleChart(r.path)} title={slot !== undefined ? 'Hide from chart' : 'Show on chart'} className="flex items-center gap-2 min-w-0 max-w-full text-left">
                                                 <span className="w-2.5 h-2.5 rounded-full shrink-0 border" style={slot !== undefined ? { background: SERIES[slot], borderColor: SERIES[slot] } : { borderColor: 'rgba(255,255,255,0.25)' }} />
+                                                <EngineLogo path={r.path} height={16} />
                                                 <span className="font-semibold text-sm text-foreground truncate">{r.name}</span>
                                                 {status.anchor && status.anchor.path === r.path && <Anchor size={11} className="text-primary shrink-0" />}
                                             </button>
