@@ -24,7 +24,8 @@ function formatOf(file) {
 function epdToFen(line) {
     const parts = line.trim().split(/\s+/);
     if (parts.length < 4) return null;
-    const [board, side, castling, ep] = parts;
+    const [board, side, castling] = parts;
+    const ep = parts[3].replace(/;+$/, ''); // "... w KQkq -;" (an EPD line with no opcodes)
     // variants: Crazyhouse pockets ("...[Qp]" or a ninth "/Qp" part) and promoted-piece marks ("~")
     const ranks = board.replace(/\[.*?\]$/, '').split('/').length;
     if (!/^[pnbrqkPNBRQK1-8/~\[\]-]+$/.test(board) || (ranks !== 8 && ranks !== 9) || !/^[wb]$/.test(side)) return null;
@@ -178,6 +179,11 @@ function inspect(file, opts = {}) {
     try {
         const s = new OpeningSuite(file, opts);
         const sample = s.get(0);
+        // nothing usable among the first entries: wrong variant for this file, most likely
+        if (!sample.fen && !(sample.moves && sample.moves.length)) {
+            const game = variantInfo(s.variant).name;
+            return { ok: false, error: s.format === 'epd' ? `The positions in ${s.name} are not legal ${game} positions.` : `The opening lines in ${s.name} can't be played in ${game}.` };
+        }
         return { ok: true, format: s.format, count: s.count, name: s.name, sample };
     } catch (e) {
         return { ok: false, error: e instanceof OpeningSuiteError ? e.message : `Could not read the file: ${e.message}` };

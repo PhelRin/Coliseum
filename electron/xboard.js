@@ -126,6 +126,15 @@ class XboardEngine extends EventEmitter {
             this.emit('claim', { result: m[1], comment: (m[2] || '').replace(/[{}]/g, '').trim() });
             return;
         }
+        // Chess960: the protocol writes castling "O-O" / "O-O-O", but some engines (Fairy-Stockfish
+        // among them) only take king-takes-rook. An engine that refuses "O-O" is given the whole
+        // game again in that form, once, and gets it that way from then on.
+        if (/^Illegal move\b.*\bO-O/i.test(line) && !this.castleAsKingTakesRook && this.lastThink && this.lastThink.position.xboardMoves) {
+            this.castleAsKingTakesRook = true;
+            this.positionSent = false;
+            this.think(this.lastThink.position, this.lastThink.go);
+            return;
+        }
         if (/^(Illegal move|Error)/i.test(line)) {
             console.error(`[${this.name}] ${line}`);
             this.emit('engine-error', line);
@@ -335,7 +344,8 @@ class XboardEngine extends EventEmitter {
         const moves = position.moves || [];
         // position.xboardMoves: the same moves in the form WinBoard wants where it differs
         // (Chess960 castling is "O-O" / "O-O-O" there)
-        const out = position.xboardMoves || moves;
+        const out = (!this.castleAsKingTakesRook && position.xboardMoves) || moves;
+        this.lastThink = { position, go };
         for (let i = this.synced; i < moves.length; i++) this.send(this.features.usermove ? `usermove ${out[i]}` : out[i]);
         this.synced = moves.length;
         if (this.limits.movetime && this.limits.movetime % 1000 !== 0) {
