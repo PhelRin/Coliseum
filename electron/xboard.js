@@ -283,7 +283,7 @@ class XboardEngine extends EventEmitter {
         const support = this.variantSupport();
         if (!support[v.id]) {
             const names = Object.keys(support).filter((k) => k !== 'chess').map((k) => variantInfo(k).name);
-            return `${this.name} does not play ${v.name} (not in its WinBoard "variants" list). ${names.length ? `It lists: Standard, ${names.join(', ')}.` : 'It only plays standard chess.'}`;
+            return `${this.name} does not play ${v.name} (not in its WinBoard "variants" list). ${names.length ? `It lists: Standard chess, ${names.join(', ')}.` : 'It only plays standard chess.'}`;
         }
         this.variant = v.id;
         this.variantName = v.id === 'chess' ? null : support[v.id];

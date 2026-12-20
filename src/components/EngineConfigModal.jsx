@@ -173,7 +173,7 @@ export function EngineConfigModal({ engine, onClose }) {
                                 ))}
                             </div>
                             <div className="text-xs text-muted-foreground mt-2">
-                                {plays.length > 1 ? 'The game is chosen in Quick Match and Tournament; Coliseum sets it on the engine before each game.' : 'This engine lists standard chess only.'}
+                                {plays.length > 1 ? 'The game type is chosen in Quick Match and Tournament; Coliseum sets it on the engine before each game.' : 'This engine lists standard chess only.'}
                             </div>
                         </div>
                     )}

@@ -40,7 +40,7 @@ export function VariantPicker({ value, onChange, compact = false }) {
         <div className={compact ? '' : 'bg-card border border-white/5 rounded-2xl p-6'}>
             <div className="flex items-center gap-3 mb-3">
                 <Shapes className="text-primary" size={compact ? 16 : 22} />
-                <h3 className={`${compact ? 'text-xs font-bold uppercase tracking-wider text-muted-foreground' : 'text-xl font-bold text-foreground'}`}>Game</h3>
+                <h3 className={`${compact ? 'text-xs font-bold uppercase tracking-wider text-muted-foreground' : 'text-xl font-bold text-foreground'}`}>Game type</h3>
             </div>
             <div className="flex flex-wrap gap-2">
                 {VARIANTS.map((x) => (
@@ -56,7 +56,8 @@ export function VariantPicker({ value, onChange, compact = false }) {
             </div>
             <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
                 {v.blurb}
-                {v.id !== 'chess' && <span> Engines need to support it: Coliseum checks each engine before the first game.</span>}
+                {v.id !== 'chess' && <span>{' '}</span>}
+                {v.id !== 'chess' && <span>Engines need to support it: Coliseum checks each engine before the first game.</span>}
             </p>
         </div>
     );
@@ -71,7 +72,7 @@ export function VariantSupportNote({ engines, support, loading, variant }) {
         if (!loading) return null;
         return (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 size={13} className="animate-spin" /> <span>Checking which engines play {name}...</span>
+                <Loader2 size={13} className="animate-spin" /> <span>{`Checking which engines play ${name}...`}</span>
             </div>
         );
     }

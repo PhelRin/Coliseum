@@ -106,7 +106,7 @@ export function GameViewer({ pgn, onClose }) {
                     <button type="button" onClick={onClose} aria-label="Close" className="p-2 rounded-lg hover:bg-white/10 text-muted-foreground shrink-0"><X size={18} /></button>
                 </div>
                 {parsed.error ? (
-                    <p className="p-8 text-sm text-red-400">This game could not be replayed: {parsed.error}</p>
+                    <p className="p-8 text-sm text-red-400">{`This game could not be replayed: ${parsed.error}`}</p>
                 ) : (
                     <div className="flex flex-col md:flex-row gap-4 p-4 min-h-0 overflow-auto">
                         <div className="shrink-0 mx-auto" style={{ width: 'min(100%, 460px)' }}>
@@ -131,7 +131,7 @@ export function GameViewer({ pgn, onClose }) {
                                     </React.Fragment>
                                 ))}
                             </div>
-                            {h.Termination && <p className="text-[11px] text-muted-foreground mt-3 px-1">Ended by: {h.Termination}</p>}
+                            {h.Termination && <p className="text-[11px] text-muted-foreground mt-3 px-1">{`Ended by: ${h.Termination}`}</p>}
                         </div>
                     </div>
                 )}

@@ -313,7 +313,8 @@ export function Arena({ matchParams, onBack = () => { }, shouldStart = true, isT
                             <Download size={14} /> Save PGN
                         </button>
                     )}
-                    <span className="ml-auto text-xs text-muted-foreground truncate hidden sm:block">
+                    {variant !== 'chess' && <span className="ml-auto px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/20 text-xs font-semibold text-primary shrink-0">{variantInfo(variant).name}</span>}
+                    <span className={`${variant !== 'chess' ? '' : 'ml-auto'} text-xs text-muted-foreground truncate hidden sm:block`}>
                         {labelFor('w')} <span className="text-muted-foreground/50">vs</span> {labelFor('b')}
                     </span>
                 </div>

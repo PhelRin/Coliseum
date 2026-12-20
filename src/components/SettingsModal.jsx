@@ -168,6 +168,9 @@ export function SettingsModal({ onClose }) {
                     >
                         Save & Apply
                     </button>
+                    <p className="text-[11px] text-muted-foreground/70 text-center mt-3 leading-relaxed">
+                        Coliseum is free software under the GNU General Public License, version 3 or later, and comes with no warranty. The rules of the games come from chessops, the library behind Lichess.
+                    </p>
                 </div>
             </div>
         </div>

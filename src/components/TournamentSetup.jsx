@@ -547,7 +547,7 @@ export function TournamentSetup({ onStart }) {
                                                     <span className="text-[11px] font-mono text-primary">{r}</span>
                                                     <span className={`text-[8px] uppercase tracking-wider px-1.5 py-0.5 rounded border ${tier.badgeClass}`}>{tier.title}</span>
                                                     {on && variant !== 'chess' && variantSupport[e.path] && !variantSupport[e.path].includes(variant) && (
-                                                        <span className="text-[8px] uppercase tracking-wider px-1.5 py-0.5 rounded border border-amber-500/40 text-amber-300 bg-amber-500/10" title={`This engine does not list ${variantInfo(variant).name}`}>No {variantInfo(variant).name}</span>
+                                                        <span className="text-[8px] uppercase tracking-wider px-1.5 py-0.5 rounded border border-amber-500/40 text-amber-300 bg-amber-500/10" title={`This engine does not list ${variantInfo(variant).name}`}>{`No ${variantInfo(variant).name}`}</span>
                                                     )}
                                                 </div>
                                             </div>

@@ -21,7 +21,7 @@ import { isDrop } from 'chessops/types';
 // xboard: names for the WinBoard "variant" command
 // pgn: the [Variant "..."] tag (none for standard chess)
 export const VARIANTS = [
-    { id: 'chess', name: 'Standard', rules: 'chess', uci: ['chess'], xboard: ['normal'], pgn: null,
+    { id: 'chess', name: 'Standard chess', rules: 'chess', uci: ['chess'], xboard: ['normal'], pgn: null,
         blurb: 'Classical chess.' },
     { id: 'chess960', name: 'Chess960', rules: 'chess', uci: ['chess'], xboard: ['fischerandom'], pgn: 'Chess960', chess960: true,
         blurb: 'Fischer Random: the back rank is shuffled, 960 possible starts. Both games of a pair use the same start.' },
