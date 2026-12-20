@@ -30,7 +30,12 @@ export function useEngineVariants(paths, variant) {
 // the engines (from [{ name, path }]) known not to play the variant
 export function cannotPlay(engines, support, variant) {
     if (variant === 'chess') return [];
-    return (engines || []).filter((e) => e && e.path && e.path !== 'manual' && support[e.path] && !support[e.path].includes(variant));
+    const seen = new Set(); // the same engine on both sides of a Quick Match is named once
+    return (engines || []).filter((e) => {
+        if (!e || !e.path || e.path === 'manual' || seen.has(e.path)) return false;
+        seen.add(e.path);
+        return support[e.path] && !support[e.path].includes(variant);
+    });
 }
 
 /** The game to play: standard chess, Chess960 or one of the variants. */

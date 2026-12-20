@@ -38,6 +38,8 @@ Tournaments, SPRT tests and Quick Match can be played in any of these games. Pic
 | **Three-check** | Give check three times to win. |
 | **Racing Kings** | No checks. The first king on the eighth rank wins. |
 
+![A Crazyhouse game between two engines, with the pieces each side holds shown beside its name](docs/screenshots/variants.png)
+
 Coliseum knows the rules of each game itself, so it referees every move, ends the game the moment a variant's own win condition is met, and writes PGN with the right `[Variant]` tag. The live boards show Crazyhouse pockets and Three-check counters, and finished variant games replay in a viewer that follows the same rules.
 
 - **Engines.** An engine has to support the variant: a UCI engine lists it under `UCI_Variant` (or has `UCI_Chess960` for Chess960), a WinBoard engine in its `variants` feature. Coliseum asks each engine, shows which games it plays in its settings, and won't start an event with an engine that can't play the chosen game. [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish) plays all of them.
