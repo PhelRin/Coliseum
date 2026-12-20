@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Trophy, Users, GitMerge, Clock, Play, Settings, X, Check, FolderOpen, Search, Trash2, Swords, Repeat, Star, BookOpen, Cpu, Info, Crown, FlaskConical, Gavel, AlertCircle } from 'lucide-react';
+import { VariantPicker, VariantSupportNote, useEngineVariants, cannotPlay } from './VariantPicker';
+import { variantInfo } from '../rules/variants';
 import { PromptModal } from './PromptModal';
 import { getRatingTier } from './EngineStatsModal';
 import { EngineLogo } from './EngineLogo';
@@ -76,6 +78,7 @@ export function TournamentSetup({ onStart }) {
     const [search, setSearch] = useState('');
     const [careerStats, setCareerStats] = useState({});
     const [format, setFormat] = useState('gauntlet');
+    const [variant, setVariant] = useState('chess');
     const [matchesPerPairing, setMatchesPerPairing] = useState(2);
     const [rounds, setRounds] = useState(5);
     const [swissGames, setSwissGames] = useState(2); // games per Swiss pairing: 2 (both colours) or 1
@@ -162,19 +165,27 @@ export function TournamentSetup({ onStart }) {
         }
         let alive = true;
         setOpeningInfo({ loading: true });
-        window.electronAPI.invoke('inspect-openings', { file: openingFile, plies: openingPlies }).then((r) => alive && setOpeningInfo(r || { ok: false, error: 'Could not read the file.' }));
+        window.electronAPI.invoke('inspect-openings', { file: openingFile, plies: openingPlies, variant }).then((r) => alive && setOpeningInfo(r || { ok: false, error: 'Could not read the file.' }));
         return () => {
             alive = false;
         };
-    }, [openingFile]);
+    }, [openingFile, variant]);
+
+    // Polyglot books only cover standard chess
+    useEffect(() => {
+        if (variant !== 'chess' && openingMode === 'book') setOpeningMode('builtin');
+    }, [variant, openingMode]);
+    const { support: variantSupport, loading: checkingVariants } = useEngineVariants(selected, variant);
 
     const plan = planFor(format, selected.length, { matchesPerPairing, rounds, sprtMax: sprtCfg.maxGames, swissGames });
     const est = plan.games ? (plan.games * estimateGameMs(tc)) / Math.max(1, concurrency) : 0;
     const maxRounds = Math.max(1, selected.length - 1);
     const sprtOk = format !== 'sprt' || (selected.length === 2 && !!hero && Number(sprtCfg.elo1) > Number(sprtCfg.elo0));
     const openingsOk = (openingMode !== 'book' || !!book) && (openingMode !== 'file' || (openingInfo && openingInfo.ok));
-    const canStart = selected.length >= 2 && (format !== 'gauntlet' || !!hero) && openingsOk && sprtOk;
+    const unable = cannotPlay(selectedEngines, variantSupport, variant);
+    const canStart = selected.length >= 2 && (format !== 'gauntlet' || !!hero) && openingsOk && sprtOk && unable.length === 0;
     const startHint = selected.length < 2 ? 'Select at least 2 engines.'
+        : unable.length ? `Not every selected engine plays ${variantInfo(variant).name}.`
         : format === 'sprt' && selected.length !== 2 ? 'An SPRT test needs exactly 2 engines: the new build and the base.'
             : format === 'sprt' && !(Number(sprtCfg.elo1) > Number(sprtCfg.elo0)) ? 'Elo1 must be higher than Elo0.'
                 : openingMode === 'book' && !book ? 'Choose an opening book.'
@@ -194,6 +205,7 @@ export function TournamentSetup({ onStart }) {
         const heroFirst = format === 'gauntlet' || format === 'sprt';
         onStart({
             type: format,
+            variant,
             engines: heroFirst ? [list.find((e) => e.path === hero), ...list.filter((e) => e.path !== hero)] : list,
             hero: format === 'gauntlet' ? hero : undefined,
             matchesPerPairing,
@@ -215,7 +227,7 @@ export function TournamentSetup({ onStart }) {
             name,
             type: 'tournament',
             config: {
-                version: 3, format, matchesPerPairing, rounds, swissGames, order, tcType, customInitial, customInc, timeUnit, openingMode, book, concurrency, engines: selected, hero,
+                version: 3, format, variant, matchesPerPairing, rounds, swissGames, order, tcType, customInitial, customInc, timeUnit, openingMode, book, concurrency, engines: selected, hero,
                 limitMode, moveTimeSec, depth, nodes, openingFile, openingOrder, openingPlies, adjudication, sprtCfg,
             },
         });
@@ -227,6 +239,7 @@ export function TournamentSetup({ onStart }) {
         if (!p || !p.config) return;
         const c = p.config;
         if (c.format && FORMATS[c.format]) setFormat(c.format);
+        setVariant(c.variant || 'chess');
         if (c.matchesPerPairing) setMatchesPerPairing(c.matchesPerPairing);
         if (c.rounds) setRounds(c.rounds);
         setSwissGames(c.swissGames === 1 ? 1 : 2);
@@ -356,6 +369,11 @@ export function TournamentSetup({ onStart }) {
             <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start">
                 {/* ---------------- main column ---------------- */}
                 <div className="space-y-6 min-w-0">
+                    <div className="rounded-2xl border border-white/5 bg-card p-5 space-y-3">
+                        <VariantPicker value={variant} onChange={setVariant} compact />
+                        <VariantSupportNote engines={selectedEngines.map((e) => ({ ...e, name: engineName(e) }))} support={variantSupport} loading={checkingVariants} variant={variant} />
+                    </div>
+
                     <Section title="Format" icon={<GitMerge size={16} className="text-primary" />}>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                             {Object.entries(FORMATS).map(([key, f]) => {
@@ -528,6 +546,9 @@ export function TournamentSetup({ onStart }) {
                                                 <div className="flex items-center gap-1.5 mt-0.5">
                                                     <span className="text-[11px] font-mono text-primary">{r}</span>
                                                     <span className={`text-[8px] uppercase tracking-wider px-1.5 py-0.5 rounded border ${tier.badgeClass}`}>{tier.title}</span>
+                                                    {on && variant !== 'chess' && variantSupport[e.path] && !variantSupport[e.path].includes(variant) && (
+                                                        <span className="text-[8px] uppercase tracking-wider px-1.5 py-0.5 rounded border border-amber-500/40 text-amber-300 bg-amber-500/10" title={`This engine does not list ${variantInfo(variant).name}`}>No {variantInfo(variant).name}</span>
+                                                    )}
                                                 </div>
                                             </div>
                                             {(format === 'gauntlet' || format === 'sprt') && on && (
@@ -609,17 +630,20 @@ export function TournamentSetup({ onStart }) {
                             value={openingMode}
                             onChange={setOpeningMode}
                             options={[
-                                ['builtin', 'Balanced set'],
+                                ['builtin', variant === 'chess960' ? 'Random starts' : 'Balanced set'],
                                 ['file', 'EPD / PGN'],
-                                ['book', 'Book (.bin)'],
-                                ['startpos', 'Start position'],
+                                ...(variant === 'chess' ? [['book', 'Book (.bin)']] : []),
+                                ...(variant === 'chess960' ? [] : [['startpos', 'Start position']]),
                             ]}
                         />
                         <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
-                            {openingMode === 'builtin' && '50 balanced positions from popular openings, so repeated games don’t all start the same way.'}
+                            {openingMode === 'builtin' && variant === 'chess' && '50 balanced positions from popular openings, so repeated games don’t all start the same way.'}
+                            {openingMode === 'builtin' && variant === 'chess960' && 'A random Chess960 start position for every pairing, played twice with colours swapped.'}
+                            {openingMode === 'builtin' && variant !== 'chess' && variant !== 'chess960' && `50 ${variantInfo(variant).name} positions a few quiet moves into the game, checked for balance with Fairy-Stockfish. Each one is played twice with colours swapped.`}
                             {openingMode === 'book' && 'A line from the book is picked for each match and played in both games.'}
-                            {openingMode === 'startpos' && 'Every game starts from the normal starting position.'}
-                            {openingMode === 'file' && 'Positions from an EPD file or lines from a PGN file (like the 8-move or UHO suites). Each one is played twice, once with each engine as White.'}
+                            {openingMode === 'startpos' && (variant === 'chess' ? 'Every game starts from the normal starting position.' : `Every game starts from the ${variantInfo(variant).name} starting position.`)}
+                            {openingMode === 'file' && variant === 'chess' && 'Positions from an EPD file or lines from a PGN file (like the 8-move or UHO suites). Each one is played twice, once with each engine as White.'}
+                            {openingMode === 'file' && variant !== 'chess' && `Positions from an EPD file or lines from a PGN file, in ${variantInfo(variant).name}. Each one is played twice, once with each engine as White.`}
                         </p>
                         {openingMode === 'file' && (
                             <div className="mt-3 space-y-3">

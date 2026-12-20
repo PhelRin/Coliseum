@@ -1,4 +1,4 @@
-const { Chess } = require('chess.js');
+const { Game, variantInfo, chess960Fen, randomChess960Index } = require('./rules.cjs');
 const { createEngine, resolveProtocol, fallBackToOriginal } = require('./engine-protocol');
 const { PolyglotBook } = require('./polyglot');
 const { applySaved } = require('./engine-options');
@@ -90,7 +90,8 @@ class Arbiter extends EventEmitter {
      * settings: {
      *   whiteTimeControl, blackTimeControl | initial, inc   time controls (ms)
      *   whiteBook, blackBook                                 Polyglot books (optional)
-     *   startFen                                             start from this position (optional)
+     *   variant                                              'chess' (default), 'chess960', 'crazyhouse', 'atomic', ... (see rules)
+     *   startFen                                             start from this position (optional; a Chess960 game without one gets a random start)
      *   openingMoves                                         UCI moves played first, for both sides (optional)
      *   meta: { event, round, whiteName, blackName }         PGN headers (optional)
      *   timeMargin, moveDelay                                see above / pause between moves for the screen
@@ -110,8 +111,19 @@ class Arbiter extends EventEmitter {
         this.matchId = Date.now() + Math.random();
         const currentMatchId = this.matchId;
         this.settings = settings || {};
+        this.variant = variantInfo(this.settings.variant).id;
         this.startFen = this.settings.startFen || null;
-        this.game = this.startFen ? new Chess(this.startFen) : new Chess();
+        if (this.variant === 'chess960' && !this.startFen) this.startFen = chess960Fen(randomChess960Index());
+        try {
+            this.game = new Game(this.variant, this.startFen);
+        } catch (e) {
+            // a start position that isn't one in this variant: say so instead of playing something else
+            this.gameActive = false;
+            this.ui('match-error', `${variantInfo(this.variant).name}: ${e.message}`);
+            return null;
+        }
+        // the position engines are given: only when the game doesn't start from the variant's own start
+        this.engineStartFen = this.game.startsFromSetup ? this.game.initialFen : null;
         this.activeColor = this.game.turn();
         this.gameActive = true;
         this.timeControl = this.settings;
@@ -150,7 +162,8 @@ class Arbiter extends EventEmitter {
         // books (only used when no forced opening is given)
         this.books.w = new PolyglotBook();
         this.books.b = new PolyglotBook();
-        if (!this.forcedMoves.length) {
+        // Polyglot books are for standard chess only
+        if (!this.forcedMoves.length && this.variant === 'chess') {
             if (this.settings.whiteBook) await this.books.w.load(this.settings.whiteBook);
             if (this.settings.blackBook) await this.books.b.load(this.settings.blackBook);
         }
@@ -220,7 +233,19 @@ class Arbiter extends EventEmitter {
                 for (const [eng, p] of [[this.engineWhite, whitePath], [this.engineBlack, blackPath]]) {
                     if (!eng) continue;
                     // only settings the user changed: see engine-options.js
-                    eng.sentOptions = applySaved(eng, this.configManager.getSavedOptions(p));
+                    // the variant is set per game below, never from a saved setting
+                    eng.sentOptions = applySaved(eng, this.configManager.getSavedOptions(p), ['uci_variant', 'uci_chess960']);
+                }
+            }
+            // every engine has to play the variant of this game
+            for (const [eng, side] of [[this.engineWhite, 'w'], [this.engineBlack, 'b']]) {
+                if (!eng) continue;
+                if (eng.name && !/^(White|Black)$/.test(eng.name) && !this.settings.meta?.[side === 'w' ? 'whiteName' : 'blackName']) this.names[side] = eng.name;
+                const problem = eng.setVariant(this.variant);
+                if (problem) {
+                    const err = new Error(problem.replace(eng.name, this.names[side]));
+                    err.final = true; // not a start-up failure: running the engine another way won't help
+                    throw err;
                 }
             }
             await Promise.race([
@@ -270,6 +295,7 @@ class Arbiter extends EventEmitter {
             this.ui('match-started', {
                 white: { name: this.names.w, path: whitePath },
                 black: { name: this.names.b, path: blackPath },
+                variant: this.variant,
                 fen: this.game.fen(),
                 clocks: this.clocks,
                 round: this.settings.meta?.round || null,
@@ -282,7 +308,7 @@ class Arbiter extends EventEmitter {
             // A linked engine runs as a copy. Some engines (commercial ones that check their licence
             // against their own location) won't start that way: if the original answers, run it
             // where it lives from now on and start the game again, once.
-            if (!this.started && !this.settings.inPlaceRetry) {
+            if (!this.started && !this.settings.inPlaceRetry && !err.final) {
                 // only an engine that didn't answer what it was asked: one that answered "uci" and was
                 // still waiting for its opponent to do the same isn't stuck
                 const stuck = enginesAtFault([[this.engineWhite, whitePath, 'w'], [this.engineBlack, blackPath, 'b']]);
@@ -369,14 +395,11 @@ class Arbiter extends EventEmitter {
     }
 
     applyMove(uci, currentMatchId, label) {
-        const from = uci.substring(0, 2);
-        const to = uci.substring(2, 4);
-        const promotion = uci.substring(4, 5);
-        const result = this.game.move({ from, to, promotion: promotion || undefined });
+        const result = this.game.move(uci);
         if (!result) return null;
         this.ui('board-update', {
             fen: this.game.fen(),
-            lastMove: uci,
+            lastMove: result.uci,
             san: result.san,
             clocks: this.displayClocks(),
         });
@@ -481,7 +504,7 @@ class Arbiter extends EventEmitter {
             return;
         }
 
-        const moves = this.game.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion || ''));
+        const moves = this.game.uciMoves();
 
         const goOptions = {};
         if (activeTC && activeTC.movetime) {
@@ -540,7 +563,10 @@ class Arbiter extends EventEmitter {
             if (xboard && info.pv) info.pv = this.pvToUci(info.pv);
             this.ui('engine-info', { color: this.activeColor, info });
         });
-        activeEngine.think({ startFen: this.startFen, moves, side: this.activeColor }, goOptions);
+        const position = { startFen: this.engineStartFen, moves, side: this.activeColor };
+        // WinBoard writes Chess960 castling as O-O / O-O-O
+        if (xboard && this.variant === 'chess960') position.xboardMoves = this.game.history().map((san, i) => (/^O-O/.test(san) ? san.replace(/[+#]$/, '') : moves[i]));
+        activeEngine.think(position, goOptions);
     }
 
     // An engine's move in coordinate notation. WinBoard engines may answer in SAN ("Nf3",
@@ -548,13 +574,7 @@ class Arbiter extends EventEmitter {
     toUci(move) {
         if (!move) return move;
         const m = String(move).trim().replace('=', '');
-        if (/^[a-h][1-8][a-h][1-8][qrbnQRBN]?$/.test(m)) return m.toLowerCase();
-        try {
-            const tmp = new Chess(this.game.fen());
-            const r = tmp.move(m.replace(/^0-0-0/, 'O-O-O').replace(/^0-0/, 'O-O'), { strict: false });
-            if (r) return r.from + r.to + (r.promotion || '');
-        } catch (e) { /* not a move */ }
-        return m;
+        return this.game.toUci(m) || m.toLowerCase();
     }
 
     // WinBoard thinking output usually has the PV in SAN; the board arrows need coordinates
@@ -562,19 +582,12 @@ class Arbiter extends EventEmitter {
         const tokens = String(pv).split(/\s+/).filter(Boolean);
         if (tokens.every((t) => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(t))) return pv;
         try {
-            const tmp = new Chess(this.game.fen());
+            const tmp = new Game(this.variant, this.game.fen());
             const out = [];
             for (const t of tokens) {
-                let r = null;
-                try {
-                    r = /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(t)
-                        ? tmp.move({ from: t.slice(0, 2), to: t.slice(2, 4), promotion: t[4] })
-                        : tmp.move(t.replace(/[+#!?]+$/, ''), { strict: false });
-                } catch (e) {
-                    r = null;
-                }
+                const r = tmp.move(t.replace(/[+#!?]+$/, ''));
                 if (!r) break;
-                out.push(r.from + r.to + (r.promotion || ''));
+                out.push(r.uci);
             }
             return out.join(' ');
         } catch (e) {
@@ -588,7 +601,7 @@ class Arbiter extends EventEmitter {
     adjudicate() {
         const a = this.adjudication;
         if (!a) return null;
-        const plies = this.game.history().length;
+        const plies = this.game.plies();
         if (a.maxMoves && a.maxMoves.enabled && a.maxMoves.moves > 0 && plies >= a.maxMoves.moves * 2) {
             return { winner: 'draw', reason: 'Draw (Move limit)' };
         }
@@ -646,7 +659,7 @@ class Arbiter extends EventEmitter {
             'Result', result,
             'TimeControl', tcWhite === tcBlack ? tcWhite : `${tcWhite} / ${tcBlack}`,
             'Termination', termination,
-            'PlyCount', String(this.game.history().length)
+            'PlyCount', String(this.game.plies())
         );
         if (meta.whiteElo) this.game.header('WhiteElo', String(meta.whiteElo));
         if (meta.blackElo) this.game.header('BlackElo', String(meta.blackElo));
@@ -660,7 +673,8 @@ class Arbiter extends EventEmitter {
             white: { path: this.paths.w, name: this.names.w },
             black: { path: this.paths.b, name: this.names.b },
             openingLine: this.openingLine,
-            plies: this.game.history().length,
+            variant: this.variant,
+            plies: this.game.plies(),
         };
         this.ui('match-ended', data);
         this.emit('match-ended', data);
@@ -671,25 +685,8 @@ class Arbiter extends EventEmitter {
     }
 
     endMatch() {
-        let reason = '';
-        let winner = null;
-        if (this.game.isCheckmate()) {
-            reason = 'Checkmate';
-            winner = this.game.turn() === 'w' ? 'black' : 'white';
-        } else if (this.game.isStalemate()) {
-            reason = 'Draw (Stalemate)';
-            winner = 'draw';
-        } else if (this.game.isInsufficientMaterial()) {
-            reason = 'Draw (Insufficient Material)';
-            winner = 'draw';
-        } else if (this.game.isThreefoldRepetition()) {
-            reason = 'Draw (Repetition)';
-            winner = 'draw';
-        } else if (this.game.isDraw()) {
-            reason = 'Draw (50-Move Rule)';
-            winner = 'draw';
-        }
-        this.endMatchWithReason(winner, reason);
+        const r = this.game.result();
+        this.endMatchWithReason(r ? r.winner : null, r ? r.reason : '');
     }
 
     async makeManualMove(moveStr) {
@@ -714,16 +711,9 @@ class Arbiter extends EventEmitter {
         }
 
         try {
-            let moveObj;
-            if (moveStr.length >= 4 && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(moveStr)) {
-                moveObj = { from: moveStr.substring(0, 2), to: moveStr.substring(2, 4), promotion: moveStr.substring(4, 5) || undefined };
-            } else {
-                moveObj = moveStr;
-            }
-            const result = this.game.move(moveObj);
+            const result = this.game.move(moveStr);
             if (result) {
-                const uci = result.from + result.to + (result.promotion || '');
-                this.ui('board-update', { fen: this.game.fen(), lastMove: uci, san: result.san, clocks: this.displayClocks() });
+                this.ui('board-update', { fen: this.game.fen(), lastMove: result.uci, san: result.san, clocks: this.displayClocks() });
                 this.activeColor = this.game.turn();
                 setTimeout(() => this.playNextMove(this.matchId), this.moveDelay);
             }

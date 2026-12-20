@@ -21,6 +21,8 @@ const { TournamentArchive } = require('./tournament-archive');
 const { fetchOnlineGames } = require('./online-games');
 const { LinkedEngines, setLaunchResolver, samePath } = require('./linked-engines');
 const engineProtocols = require('./engine-protocol');
+const engineVariants = require('./engine-variants');
+const rules = require('./rules.cjs');
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (require('electron-squirrel-startup')) {
@@ -165,11 +167,15 @@ const createWindow = () => {
     // Initialize Managers
     configManager = new ConfigManager(app.getPath('userData'));
     engineProtocols.init(app.getPath('userData'));
+    engineVariants.init(app.getPath('userData'));
 
     // Every arbiter (Quick Match, and each game slot of a tournament or an Elo estimation run)
     // records its finished games in the engines' career stats.
     const wireCareer = (a) => {
-        a.on('match-ended', (data) => career.recordGame(data));
+        // ratings and career records are for standard chess: variant games don't count towards them
+        a.on('match-ended', (data) => {
+            if (!data || !data.variant || data.variant === 'chess') career.recordGame(data);
+        });
         return a;
     };
     arbiter = wireCareer(new Arbiter(mainWindow, configManager));
@@ -559,8 +565,11 @@ const createWindow = () => {
         copy: linkedEngines.copyWanted(enginePath),
     }));
 
+    // which variants engines play: { path: ['chess', 'chess960', 'atomic', ...] }
+    ipcMain.handle('engine-variants', (_, paths) => engineVariants.variantsOfAll(Array.isArray(paths) ? paths : [], configManager));
+
     // EPD / PGN opening files: how many openings, and the first one, for the setup screens
-    ipcMain.handle('inspect-openings', (_, { file, plies } = {}) => require('./opening-suite').inspect(file, { plies }));
+    ipcMain.handle('inspect-openings', (_, { file, plies, variant } = {}) => require('./opening-suite').inspect(file, { plies, variant }));
 
     // UCI / WinBoard: 'auto' (ask the engine), 'uci' or 'xboard'
     ipcMain.handle('set-engine-protocol', (_, { path: enginePath, mode } = {}) => engineProtocols.setMode(enginePath, mode));
@@ -573,14 +582,10 @@ const createWindow = () => {
     });
 
     // 2. Match Controls (Arbiter)
-    const validFen = (fen) => {
+    // a start position the user typed or set up: only passed on when it is one in the variant
+    const validFen = (fen, variant) => {
         if (typeof fen !== 'string' || !fen.trim()) return undefined;
-        try {
-            new (require('chess.js').Chess)(fen.trim());
-            return fen.trim();
-        } catch (e) {
-            return undefined;
-        }
+        return rules.validateFen(variant, fen.trim()) ? undefined : fen.trim();
     };
 
     ipcMain.on('start-match', (event, params) => {
@@ -596,8 +601,9 @@ const createWindow = () => {
             inc: params.settings.inc,
             whiteBook: params.settings.whiteBook,
             blackBook: params.settings.blackBook,
-            // Play tab: start from a custom position (checked by chess.js in the arbiter)
-            startFen: validFen(params.settings.startFen)
+            variant: rules.isVariantId(params.settings.variant) ? params.settings.variant : 'chess',
+            // Play tab and Quick Match: start from a custom position, if it is one in this variant
+            startFen: validFen(params.settings.startFen, params.settings.variant)
         };
 
         // If it was 'minutes' type from Tournament (different path), handle it?

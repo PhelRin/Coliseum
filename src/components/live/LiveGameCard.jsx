@@ -2,10 +2,11 @@ import React from 'react';
 import { ChessBoard } from '../ChessBoard';
 import { useElementSize, liveClock, formatClock, formatScore, engineLabel } from './useLive';
 import { EngineLogo } from '../EngineLogo';
+import { VariantExtras } from '../VariantExtras';
 
 const turnOf = (fen) => (fen && fen.split(' ')[1] === 'b' ? 'b' : 'w');
 
-function PlayerStrip({ player, color, clock, active, result, score, depth, showScore = true }) {
+function PlayerStrip({ fen, player, color, clock, active, result, score, depth, showScore = true }) {
     const won = result && ((result.winner === 'white' && color === 'w') || (result.winner === 'black' && color === 'b'));
     const lost = result && ((result.winner === 'white' && color === 'b') || (result.winner === 'black' && color === 'w'));
     return (
@@ -14,6 +15,7 @@ function PlayerStrip({ player, color, clock, active, result, score, depth, showS
             <EngineLogo path={player && player.path} height={16} />
             <span className="truncate font-semibold text-sm text-foreground min-w-0" title={engineLabel(player)}>{engineLabel(player)}</span>
             {typeof player?.elo === 'number' && <span className="text-[10px] font-mono text-muted-foreground shrink-0">{player.elo}</span>}
+            <VariantExtras fen={fen} color={color} size={14} />
             {result && (
                 <span className={`text-[10px] font-bold px-1.5 rounded shrink-0 ${won ? 'bg-primary/20 text-primary' : lost ? 'bg-red-500/15 text-red-400' : 'bg-white/10 text-muted-foreground'}`}>
                     {won ? '1' : lost ? '0' : '½'}
@@ -52,7 +54,7 @@ export function LiveGameCard({ game, now, big = false, onClick, selected = false
             className={`flex flex-col min-w-0 rounded-2xl border bg-card/80 p-2 gap-1 transition-colors ${big ? 'h-full' : ''} ${onClick ? 'cursor-pointer hover:border-primary/40' : ''} ${selected ? 'border-primary/50 shadow-[0_0_20px_hsl(var(--primary)/0.08)]' : 'border-white/5'}`}
         >
             {label && <div className="px-2 pt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground truncate">{label}</div>}
-            <PlayerStrip player={game.black} color="b" clock={bClock} active={playing && turn === 'b'} result={game.status === 'ended' ? game.result : null} score={formatScore(bInfo, 'b')} depth={bInfo.depth} showScore={big || size.width > 300} />
+            <PlayerStrip fen={game.fen} player={game.black} color="b" clock={bClock} active={playing && turn === 'b'} result={game.status === 'ended' ? game.result : null} score={formatScore(bInfo, 'b')} depth={bInfo.depth} showScore={big || size.width > 300} />
             <div ref={ref} className={`relative flex items-center justify-center min-h-0 ${big ? 'flex-1' : ''}`}>
                 {game.fen ? (
                     <div style={{ width: boardPx, height: boardPx }}>
@@ -72,7 +74,7 @@ export function LiveGameCard({ game, now, big = false, onClick, selected = false
                     </div>
                 )}
             </div>
-            <PlayerStrip player={game.white} color="w" clock={wClock} active={playing && turn === 'w'} result={game.status === 'ended' ? game.result : null} score={formatScore(wInfo, 'w')} depth={wInfo.depth} showScore={big || size.width > 300} />
+            <PlayerStrip fen={game.fen} player={game.white} color="w" clock={wClock} active={playing && turn === 'w'} result={game.status === 'ended' ? game.result : null} score={formatScore(wInfo, 'w')} depth={wInfo.depth} showScore={big || size.width > 300} />
         </div>
     );
 }

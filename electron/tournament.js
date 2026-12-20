@@ -1,7 +1,8 @@
 const EventEmitter = require('events');
 const fs = require('fs');
 const path = require('path');
-const { Chess } = require('chess.js');
+const { Game, variantInfo, isVariantId, chess960Fen } = require('./rules.cjs');
+const { variantOpeningFor } = require('./variant-openings');
 const { OpeningSuite } = require('./opening-suite');
 const { sprt, normaliseSprt } = require('./sprt');
 const { PolyglotBook } = require('./polyglot');
@@ -208,7 +209,7 @@ class TournamentManager extends EventEmitter {
         }
         if (o.mode === 'file' && o.file) {
             try {
-                this.suite = new OpeningSuite(o.file, { order: o.order, plies: o.plies, seed: this.state.seed });
+                this.suite = new OpeningSuite(o.file, { order: o.order, plies: o.plies, seed: this.state.seed, variant: this.state.config.variant });
             } catch (e) {
                 console.error('[Tournament] Opening file:', e.message);
                 this.state.warning = `Could not load the opening file (${e.message}). The balanced set of openings is used instead.`;
@@ -598,7 +599,12 @@ class TournamentManager extends EventEmitter {
             game.opening.fen = op.fen || undefined;
             game.opening.moves = op.moves;
         } else if (o.mode === 'builtin' || o.mode === 'file') {
-            game.opening.fen = openingFor(game.opening.index, this.state.seed);
+            const variant = this.state.config.variant;
+            game.opening.fen = variant === 'chess' ? openingFor(game.opening.index, this.state.seed) : variantOpeningFor(variant, game.opening.index, this.state.seed);
+        } else if (this.state.config.variant === 'chess960') {
+            // "start position" in Chess960 is a random start, the same for both games of a pair
+            game.opening.fen = variantOpeningFor('chess960', game.opening.index, this.state.seed);
+            game.opening.moves = [];
         } else if (o.mode === 'book' && this.book) {
             game.opening.moves = sampleBookLine(this.book);
         } else {
@@ -643,12 +649,13 @@ class TournamentManager extends EventEmitter {
             whiteTimeControl: sideTc,
             blackTimeControl: sideTc,
             adjudication: cfg.adjudication || undefined,
+            variant: cfg.variant,
             startFen: opening.fen || undefined,
             openingMoves: opening.moves && opening.moves.length ? opening.moves : undefined,
             launchPaths: this.launchPathsFor(white.path, black.path),
             moveDelay: cfg.concurrency > 1 ? 20 : 80,
             meta: {
-                event: `Coliseum ${formatName(cfg.type)}`,
+                event: `Coliseum ${formatName(cfg.type)}${cfg.variant !== 'chess' ? ` (${variantInfo(cfg.variant).name})` : ''}`,
                 round: cfg.type === 'sprt' ? String(game.id) : `${m.label}.${m.games.indexOf(game.id) + 1}`,
                 whiteElo: white.elo,
                 blackElo: black.elo,
@@ -846,7 +853,10 @@ function normaliseConfig(config) {
     c.settings = c.settings || {};
     // openings: 'builtin' (50 balanced positions), 'book' (a Polyglot book), 'startpos'
     const legacyBook = c.settings.commonBook;
+    c.variant = isVariantId(c.variant) ? c.variant : 'chess';
     c.openings = c.openings || (legacyBook ? { mode: 'book', book: legacyBook } : { mode: 'builtin' });
+    // Polyglot books only cover standard chess
+    if (c.variant !== 'chess' && c.openings.mode === 'book') c.openings = { mode: 'builtin' };
     if (c.openings.mode === 'book' && !c.openings.book) c.openings = { mode: 'builtin' };
     if (c.openings.mode === 'file') {
         if (!c.openings.file) c.openings = { mode: 'builtin' };
@@ -987,7 +997,7 @@ function pairSwiss(pool, played) {
 
 // a random line from the book, the same for both games of a match
 function sampleBookLine(book) {
-    const g = new Chess();
+    const g = new Game('chess');
     const moves = [];
     for (let i = 0; i < BOOK_MAX_PLIES; i++) {
         const mv = book.getMove(g.fen());
