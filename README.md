@@ -2,13 +2,15 @@
 
 # Coliseum
 
-Coliseum is a chess engine GUI for Windows and Linux, built to host, manage, test and watch chess engine tournaments. It is designed to be much simpler and easier to use than legacy tools like Arena Chess GUI.
+Coliseum is a chess engine GUI for Windows and Linux, built to host, manage, test and watch chess engine tournaments, in standard chess, Chess960 and seven chess variants. It is designed to be much simpler and easier to use than legacy tools like Arena Chess GUI.
 
 If you want to test engines, run automated tournaments, measure how strong an engine really is, or analyze games without dealing with clunky layouts and outdated configuration menus, Coliseum is a modern alternative.
 
 ![Eight engine games running at once in a round robin](docs/screenshots/tournament.png)
 
 ## Features
+
+The sidebar has two sections. **Engines** holds everything for running and testing engines: tournaments, Quick Match, Elo estimation, aggressiveness, the archive, the Twitch watch party and your engines and books. **Learn** holds everything for your own chess: playing an engine, game analysis, the tactics trainer and the board editor.
 
 ### Engine Tournaments
 Run automated tournaments between any number of UCI or WinBoard chess engines. Every tournament is played in **matches**: two games from the same opening, one with each engine as White, so neither engine gets the luckier colour or opening.
@@ -20,6 +22,31 @@ Run automated tournaments between any number of UCI or WinBoard chess engines. E
 - **SPRT Test**: is a new build of your engine stronger? Two engines play game pairs until a sequential probability ratio test accepts H0 or H1, the way Fishtest and OpenBench test engines (see below).
 
 Games can use a clock (bullet, blitz, rapid or your own), a fixed time per move, a fixed search depth or a fixed number of nodes. Start them from a built-in set of 50 balanced openings, an EPD or PGN opening suite (such as the 8-move or UHO suites, in order or shuffled), your own Polyglot opening book, or the normal starting position. Adjudication ends games that are already decided: a resign rule when both engines agree a side is lost, a draw rule when both scores stay near zero, and an optional move limit. Several games can run at once (Coliseum suggests a safe number for your CPU). Unfinished tournaments can be resumed later, and the whole event exports as one PGN with full headers.
+
+### Chess960 and Variants
+Tournaments, SPRT tests and Quick Match can be played in any of these games. Pick one at the top of the setup screen:
+
+| Game | In short |
+|---|---|
+| **Standard** | Classical chess. |
+| **Chess960** | Fischer Random. Each pairing gets a random start position, played twice with colours swapped. |
+| **Crazyhouse** | Captured pieces change sides and can be dropped back on the board. |
+| **Atomic** | Captures explode. Blow up the king to win. |
+| **Horde** | 36 white pawns against a normal black army. |
+| **Antichess** | Captures are forced. Lose all your pieces to win. |
+| **King of the Hill** | Bring your king to the centre to win. |
+| **Three-check** | Give check three times to win. |
+| **Racing Kings** | No checks. The first king on the eighth rank wins. |
+
+![A Crazyhouse game between two engines, with the pieces each side holds shown beside its name](docs/screenshots/variants.png)
+
+Coliseum knows the rules of each game itself, so it referees every move, ends the game the moment a variant's own win condition is met, and writes PGN with the right `[Variant]` tag. The live boards show Crazyhouse pockets and Three-check counters, and finished variant games replay in a viewer that follows the same rules.
+
+- **Engines.** An engine has to support the variant: a UCI engine lists it under `UCI_Variant` (or has `UCI_Chess960` for Chess960), a WinBoard engine in its `variants` feature. Coliseum asks each engine, shows which games it plays in its settings, and won't start an event with an engine that can't play the chosen game. [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish) plays all of them, and it comes with Coliseum.
+- **Openings.** Every variant has its own built-in set of 50 balanced positions (a few quiet moves into the game, checked with Fairy-Stockfish). EPD and PGN opening files work in every variant too. Polyglot books are for standard chess.
+- **Ratings.** Engine ratings, career records, Elo estimation and the aggressiveness score count standard chess games only, so a variant event never changes them.
+
+If you are writing an engine for a variant, this is what Coliseum sends: `setoption name UCI_Variant value <name>` (and `UCI_Chess960`), then `position startpos` or `position fen <variant FEN>` with moves in the usual coordinate form. Crazyhouse drops are written `N@f3`, pockets go in the FEN as `[QPn]`, Three-check FENs carry the checks left as `3+3`, and Chess960 castling is king-takes-rook.
 
 ### SPRT Testing
 Set the hypotheses (Elo0 and Elo1, with presets like gain [0, 5] and no regression [-5, 0]) and the error rates alpha and beta. Coliseum counts game pairs as a pentanomial and shows the log-likelihood ratio between its bounds, the Elo difference with a 95% range, the likelihood of superiority and W/D/L as the test runs. It stops as soon as one hypothesis is accepted, or at a game limit you set.
@@ -50,7 +77,7 @@ Play against AggroChess, an aggressive engine in the spirit of Mikhail Tal that 
 ![Play against AggroChess](docs/screenshots/play.png)
 
 ### Quick Match
-Play a single game between two engines, or between you and an engine with full control over each side's time and opening book. Finished games are saved to the Archive, where you can search them and export PGNs.
+Play a single game between two engines, or between you and an engine with full control over each side's time and opening book, in standard chess or any variant (you can drop Crazyhouse pieces from your pocket by clicking or dragging them). Finished games are saved to the Archive, where you can search them and export PGNs.
 
 ### Opening Books
 The **Engines & Books** page has a tab for your Polyglot (.bin) opening books. Each one shows its size, its number of positions and its favourite first moves. You can add books with a button or by dropping them on the window, delete the ones you don't need, and explore any book move by move on a board.
@@ -103,7 +130,7 @@ You may also find the Coliseum folder in your AppData.
 - **AppImage:** download `Coliseum-<version>-x86_64.AppImage`, make it executable (`chmod +x Coliseum-*.AppImage`) and run it.
 - **Debian / Ubuntu:** install `coliseum_<version>_amd64.deb` with `sudo apt install ./coliseum_*_amd64.deb`.
 
-AggroChess and Stockfish come with Coliseum on both systems. On Linux, the engines and books you add are kept in `~/.config/coliseum`. Linux engines are regular executable programs (no `.exe`).
+AggroChess 5.0, Stockfish 19 and Fairy-Stockfish (which plays every variant) come with Coliseum on both systems. On Linux, the engines and books you add are kept in `~/.config/coliseum`. Linux engines are regular executable programs (no `.exe`).
 
 Coliseum checks for updates by itself. When a new version is out it downloads in the background, and you can install it with one click when it's ready.
 
@@ -122,12 +149,16 @@ npm run electron:build   # build the installer for the system you're on into rel
 npm run electron:build:linux   # build the Linux AppImage and .deb
 ```
 
+The rules of the games live in one module, `src/rules/variants.js`, built on [chessops](https://github.com/niklasf/chessops). `npm install` and every build bundle it into `electron/rules.cjs` for the main process (`npm run rules` does only that).
+
 Engines, opening books and the EAS tool are not part of this repository. Add your own engines from inside the app. To bundle some with the installer, put them in an `Engines` folder (Windows) or `Engines-linux` folder (Linux) before building, and put Polyglot books in a `books` folder. For the Windows build, put the EAS Tool V6.0 (its two batch files, ReadMe, WhatsNew and `bin` folder) in an `eas` folder.
 
 ## Credits
 
 The EAS Tool is by Stefan Pohl ([www.sp-cc.de](https://www.sp-cc.de)). It uses pgn-extract by David J. Barnes and PGN tools by Norman Pollock.
 
+Move generation for all games comes from [chessops](https://github.com/niklasf/chessops) by Niklas Fiekas, the library behind Lichess. The variant opening sets were checked for balance with [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish).
+
 ## License
 
-MIT for Coliseum itself, see [LICENSE](LICENSE). The bundled engines and the EAS tool keep their own licences.
+Coliseum is free software under the GNU General Public License, version 3 or later: see [LICENSE](LICENSE). Versions up to 4.2.0 were released under the MIT licence; from 5.0.0 on Coliseum includes chessops, which is GPL, so the whole app is GPL too. The bundled engines and the EAS tool keep their own licences.

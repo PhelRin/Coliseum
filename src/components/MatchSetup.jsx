@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Sword, Clock, Settings, Cpu, Bot, Play, Shield, X, ExternalLink, Download, FolderOpen, Save, Bookmark, Trash2 } from 'lucide-react';
 import { PromptModal } from './PromptModal';
+import { VariantPicker, VariantSupportNote, useEngineVariants, cannotPlay } from './VariantPicker';
 
 export function MatchSetup({ onStart }) {
     const [engines, setEngines] = useState([]);
@@ -29,6 +30,7 @@ export function MatchSetup({ onStart }) {
     const [blackCustomInc, setBlackCustomInc] = useState(2);
     const [blackTimeUnit, setBlackTimeUnit] = useState('minutes');
 
+    const [variant, setVariant] = useState('chess');
     const [whiteBook, setWhiteBook] = useState(null);
     const [blackBook, setBlackBook] = useState(null);
 
@@ -89,7 +91,8 @@ export function MatchSetup({ onStart }) {
                 blackCustomInc,
                 blackTimeUnit,
                 whiteBook,
-                blackBook
+                blackBook,
+                variant
             }
         };
         if (window.electronAPI) {
@@ -116,6 +119,7 @@ export function MatchSetup({ onStart }) {
             setBlackTimeUnit(preset.data.blackTimeUnit || preset.data.timeUnit || 'minutes');
             setWhiteBook(preset.data.whiteBook);
             setBlackBook(preset.data.blackBook);
+            setVariant(preset.data.variant || 'chess');
         }
     };
 
@@ -131,8 +135,12 @@ export function MatchSetup({ onStart }) {
         }
     };
 
+    const chosen = [whiteEngine, blackEngine].filter(Boolean);
+    const { support, loading: checkingVariants } = useEngineVariants(chosen.map((e) => e.path), variant);
+    const blocked = cannotPlay(chosen, support, variant).length > 0;
+
     const handleStart = () => {
-        if (whiteEngine && blackEngine) {
+        if (whiteEngine && blackEngine && !blocked) {
             let finalWhiteTC = { ...whiteTimeControl };
             let finalBlackTC = { ...blackTimeControl };
 
@@ -166,8 +174,10 @@ export function MatchSetup({ onStart }) {
                 settings: {
                     whiteTimeControl: finalWhiteTC,
                     blackTimeControl: finalBlackTC,
-                    whiteBook,
-                    blackBook
+                    // opening books (Polyglot) are for standard chess
+                    whiteBook: variant === 'chess' ? whiteBook : null,
+                    blackBook: variant === 'chess' ? blackBook : null,
+                    variant
                 }
             });
         }
@@ -314,6 +324,9 @@ export function MatchSetup({ onStart }) {
                 </div>
             </div>
 
+            <VariantPicker value={variant} onChange={setVariant} />
+            <VariantSupportNote engines={chosen} support={support} loading={checkingVariants} variant={variant} />
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 {/* White Engine */}
                 <EngineCard
@@ -328,6 +341,7 @@ export function MatchSetup({ onStart }) {
                     onSelectBook={() => selectBook('white')}
                     onSetBookPath={(p) => setWhiteBook(p)}
                     onClearBook={() => setWhiteBook(null)}
+                    showBook={variant === 'chess'}
                 />
                 {/* Black Engine */}
                 <EngineCard
@@ -342,6 +356,7 @@ export function MatchSetup({ onStart }) {
                     onSelectBook={() => selectBook('black')}
                     onSetBookPath={(p) => setBlackBook(p)}
                     onClearBook={() => setBlackBook(null)}
+                    showBook={variant === 'chess'}
                 />
             </div>
 
@@ -414,7 +429,8 @@ export function MatchSetup({ onStart }) {
 
             <button
                 onClick={handleStart}
-                className="w-full py-4 bg-primary text-black text-xl font-bold rounded-xl shadow-[0_0_20px_hsl(var(--primary)/0.2)] hover:shadow-[0_0_30px_hsl(var(--primary)/0.4)] hover:brightness-110 active:scale-[0.99] transition-all flex items-center justify-center gap-3"
+                disabled={blocked}
+                className="w-full py-4 disabled:opacity-40 disabled:cursor-not-allowed bg-primary text-black text-xl font-bold rounded-xl shadow-[0_0_20px_hsl(var(--primary)/0.2)] hover:shadow-[0_0_30px_hsl(var(--primary)/0.4)] hover:brightness-110 active:scale-[0.99] transition-all flex items-center justify-center gap-3"
             >
                 <Sword className="w-6 h-6 fill-black" />
                 Start Match
@@ -472,7 +488,7 @@ function ManagePresetsModal({ presets, onClose, onDelete }) {
     );
 }
 
-function EngineCard({ label, selected, engines, onSelect, color, icon, installedBooks = [], bookPath, onSelectBook, onSetBookPath, onClearBook }) {
+function EngineCard({ label, selected, engines, onSelect, color, icon, installedBooks = [], bookPath, onSelectBook, onSetBookPath, onClearBook, showBook = true }) {
     return (
         <div className="bg-card border border-white/5 rounded-2xl p-6 relative overflow-hidden group hover:border-white/10 transition-colors">
             <div className={`absolute top-0 left-0 w-1.5 h-full ${color === 'white' ? 'bg-zinc-200' : 'bg-zinc-800'}`}></div>
@@ -516,7 +532,7 @@ function EngineCard({ label, selected, engines, onSelect, color, icon, installed
                 </div>
 
                 {/* Book Selection */}
-                <div className="mt-3 flex items-center gap-2">
+                {showBook && <div className="mt-3 flex items-center gap-2">
                     <select
                         onChange={(e) => {
                             if (e.target.value === 'BROWSE') onSelectBook();
@@ -537,7 +553,7 @@ function EngineCard({ label, selected, engines, onSelect, color, icon, installed
                     {bookPath && (
                         <button onClick={onClearBook} className="p-2 hover:text-red-400 text-muted-foreground">×</button>
                     )}
-                </div>
+                </div>}
             </div>
         </div>
     )

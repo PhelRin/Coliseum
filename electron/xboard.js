@@ -17,6 +17,7 @@ const { spawn } = require('child_process');
 const EventEmitter = require('events');
 const path = require('path');
 const { launchFile } = require('./linked-engines');
+const { xboardVariantSupport, variantInfo } = require('./rules.cjs');
 
 const FEATURE_WAIT_MS = 2000; // protocol 1 engines never send "feature done=1"
 const FEATURE_DONE0_WAIT_MS = 15000; // "done=0": the engine asked for more time to start up
@@ -123,6 +124,15 @@ class XboardEngine extends EventEmitter {
         }
         if ((m = line.match(/^(1-0|0-1|1\/2-1\/2)\s*(\{.*\})?/))) {
             this.emit('claim', { result: m[1], comment: (m[2] || '').replace(/[{}]/g, '').trim() });
+            return;
+        }
+        // Chess960: the protocol writes castling "O-O" / "O-O-O", but some engines (Fairy-Stockfish
+        // among them) only take king-takes-rook. An engine that refuses "O-O" is given the whole
+        // game again in that form, once, and gets it that way from then on.
+        if (/^Illegal move\b.*\bO-O/i.test(line) && !this.castleAsKingTakesRook && this.lastThink && this.lastThink.position.xboardMoves) {
+            this.castleAsKingTakesRook = true;
+            this.positionSent = false;
+            this.think(this.lastThink.position, this.lastThink.go);
             return;
         }
         if (/^(Illegal move|Error)/i.test(line)) {
@@ -269,9 +279,30 @@ class XboardEngine extends EventEmitter {
      * limits: this engine's side of the time control:
      *   { initial, inc } clock (ms) | { movetime } | { depth } | { nodes } | { type: 'unlimited' }
      */
+    // ---- variants ----
+    // from feature variants="normal,crazyhouse,..." (known once the features are in)
+    variantSupport() {
+        return xboardVariantSupport(this.features.variants);
+    }
+
+    // null when the engine plays the variant, else why not. The "variant" command itself is
+    // sent after "new" (see newGame), as the protocol asks.
+    setVariant(variantId) {
+        const v = variantInfo(variantId);
+        const support = this.variantSupport();
+        if (!support[v.id]) {
+            const names = Object.keys(support).filter((k) => k !== 'chess').map((k) => variantInfo(k).name);
+            return `${this.name} does not play ${v.name} (not in its WinBoard "variants" list). ${names.length ? `It lists: Standard chess, ${names.join(', ')}.` : 'It only plays standard chess.'}`;
+        }
+        this.variant = v.id;
+        this.variantName = v.id === 'chess' ? null : support[v.id];
+        return null;
+    }
+
     newGame(limits = {}) {
         this.limits = limits || {};
         this.send('new');
+        if (this.variantName) this.send(`variant ${this.variantName}`);
         this.send('easy'); // no pondering
         this.send('post'); // thinking output
         this.send('computer');
@@ -311,7 +342,11 @@ class XboardEngine extends EventEmitter {
             this.synced = 0;
         }
         const moves = position.moves || [];
-        for (let i = this.synced; i < moves.length; i++) this.send(this.features.usermove ? `usermove ${moves[i]}` : moves[i]);
+        // position.xboardMoves: the same moves in the form WinBoard wants where it differs
+        // (Chess960 castling is "O-O" / "O-O-O" there)
+        const out = (!this.castleAsKingTakesRook && position.xboardMoves) || moves;
+        this.lastThink = { position, go };
+        for (let i = this.synced; i < moves.length; i++) this.send(this.features.usermove ? `usermove ${out[i]}` : out[i]);
         this.synced = moves.length;
         if (this.limits.movetime && this.limits.movetime % 1000 !== 0) {
             const cs = Math.max(1, Math.round(this.limits.movetime / 10));

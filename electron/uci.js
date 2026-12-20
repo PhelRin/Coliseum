@@ -3,6 +3,7 @@ const EventEmitter = require('events');
 const path = require('path');
 const { launchFile } = require('./linked-engines');
 const { parseOptionLine } = require('./engine-options');
+const { uciVariantSupport, variantInfo } = require('./rules.cjs');
 
 class UciEngine extends EventEmitter {
     // launchPath: the file to actually run, when it differs from the engine's path (a pinned
@@ -228,6 +229,32 @@ class UciEngine extends EventEmitter {
     setOption(name, value) {
         if (value === undefined || value === null || (typeof value === 'number' && !Number.isFinite(value))) return;
         this.send(`setoption name ${name} value ${value}`);
+    }
+
+    // ---- variants (Chess960, Crazyhouse, Atomic, ...) ----
+    // Which variants this engine says it plays: { chess: true, chess960: true, atomic: 'atomic', ... }.
+    // Known once the engine has listed its options (after uciok).
+    variantSupport() {
+        return uciVariantSupport([...this.options.values()].map((o) => ({ name: o.name, vars: o.options || [] })));
+    }
+
+    // Puts the engine in the variant of the game about to start. Returns null when it can play
+    // it, or a sentence saying why not. Always called before a game, for standard chess too, so
+    // an engine left in another variant by an earlier game or a saved setting goes back.
+    setVariant(variantId) {
+        const v = variantInfo(variantId);
+        const support = this.variantSupport();
+        const names = Object.keys(support).filter((k) => k !== 'chess').map((k) => variantInfo(k).name);
+        if (!support[v.id]) {
+            const can = names.length ? `It lists: Standard chess, ${names.join(', ')}.` : 'It only plays standard chess.';
+            return v.chess960
+                ? `${this.name} does not play Chess960 (it has no "UCI_Chess960" option). ${can}`
+                : `${this.name} does not play ${v.name} (not in its "UCI_Variant" list). ${can}`;
+        }
+        if (this.hasOption('UCI_Variant')) this.send(`setoption name UCI_Variant value ${v.id === 'chess' || v.chess960 ? 'chess' : support[v.id]}`);
+        if (this.hasOption('UCI_Chess960')) this.send(`setoption name UCI_Chess960 value ${v.chess960 ? 'true' : 'false'}`);
+        this.variant = v.id;
+        return null;
     }
 
     newGame() {

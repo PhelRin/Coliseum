@@ -70,6 +70,10 @@ class EasRunner {
         if (!inf.available) return Promise.reject(new Error(inf.reason));
         if (!pgn || !/\[(White|Black) /.test(pgn)) return Promise.reject(new Error('No games to evaluate.'));
 
+        // the EAS tool scores standard chess: games in Chess960 or a variant are left out
+        const standard = String(pgn).split(/(?=\[Event\s)/).filter((g) => !/\[Variant\s+"(?!Standard"|From Position")/i.test(g));
+        if (!standard.some((g) => /\[(White|Black) /.test(g))) return Promise.reject(new Error('No standard chess games to evaluate (the EAS tool does not score Chess960 or variant games).'));
+        pgn = standard.join('');
         const { text, names, games } = sanitisePgn(pgn);
         if (!games) return Promise.reject(new Error('No games to evaluate.'));
         this.prepareWorkDir();

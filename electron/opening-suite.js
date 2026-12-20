@@ -7,7 +7,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { Chess } = require('chess.js');
+const { Game, variantInfo } = require('./rules.cjs');
 
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
 
@@ -24,10 +24,14 @@ function formatOf(file) {
 function epdToFen(line) {
     const parts = line.trim().split(/\s+/);
     if (parts.length < 4) return null;
-    const [board, side, castling, ep] = parts;
-    if (!/^[pnbrqkPNBRQK1-8/]+$/.test(board) || board.split('/').length !== 8 || !/^[wb]$/.test(side)) return null;
-    // a full FEN: keep its move counters
-    if (/^\d+$/.test(parts[4] || '') && /^\d+$/.test(parts[5] || '')) return `${board} ${side} ${castling} ${ep} ${parts[4]} ${parts[5]}`;
+    const [board, side, castling] = parts;
+    const ep = parts[3].replace(/;+$/, ''); // "... w KQkq -;" (an EPD line with no opcodes)
+    // variants: Crazyhouse pockets ("...[Qp]" or a ninth "/Qp" part) and promoted-piece marks ("~")
+    const ranks = board.replace(/\[.*?\]$/, '').split('/').length;
+    if (!/^[pnbrqkPNBRQK1-8/~\[\]-]+$/.test(board) || (ranks !== 8 && ranks !== 9) || !/^[wb]$/.test(side)) return null;
+    // a full FEN: keep its move counters (Three-check FENs have the checks left, "3+3", before them)
+    if (/^\+?\d\+\d$/.test(parts[4] || '') && /^\d+$/.test(parts[5] || '') && /^\d+$/.test(parts[6] || '')) return `${board} ${side} ${castling} ${ep} ${parts[4]} ${parts[5]} ${parts[6]}`;
+    if (/^\d+$/.test(parts[4] || '') && /^\d+$/.test(parts[5] || '')) return `${board} ${side} ${castling} ${ep} ${parts[4]} ${parts[5]}${/^\+\d\+\d$/.test(parts[6] || '') ? ' ' + parts[6] : ''}`;
     // EPD opcodes "hmvc N;" / "fmvn N;"
     const rest = parts.slice(4).join(' ');
     const hm = rest.match(/\bhmvc\s+(\d+)/);
@@ -103,10 +107,12 @@ function parsePgn(text) {
 // ---------------------------------------------------------------------------- suite
 class OpeningSuite {
     /**
-     * opts: { order: 'sequential' | 'random', plies: 0 (all) | max plies from each PGN line, seed }
+     * opts: { order: 'sequential' | 'random', plies: 0 (all) | max plies from each PGN line, seed,
+     *         variant: the variant the openings are played in (default standard chess) }
      */
     constructor(file, opts = {}) {
         this.file = file;
+        this.variant = variantInfo(opts.variant).id;
         this.name = path.basename(file);
         this.format = formatOf(file);
         if (!this.format) throw new OpeningSuiteError('Choose an .epd or .pgn file.');
@@ -145,30 +151,26 @@ class OpeningSuite {
     resolve(e) {
         let game;
         try {
-            game = e.fen ? new Chess(e.fen) : new Chess();
+            game = new Game(this.variant, e.fen || null);
         } catch (err) {
-            return null;
+            return null; // not a position of this variant
         }
         if (game.isGameOver()) return null;
-        if (this.format === 'epd') return { fen: game.fen(), moves: [] };
+        const fen = e.fen ? game.initialFen : null;
+        if (this.format === 'epd') return { fen: game.initialFen, moves: [] };
         const moves = [];
         const limit = this.plies || 60; // "all" still stops at 30 moves: a whole game is never forced on the engines
         for (const san of e.san) {
             if (moves.length >= limit) break;
-            let r = null;
-            try {
-                r = game.move(san, { strict: false });
-            } catch (err) {
-                r = null;
-            }
+            const r = game.move(san);
             if (!r) break;
-            moves.push(r.from + r.to + (r.promotion || ''));
+            moves.push(r.uci);
             if (game.isGameOver()) {
                 moves.pop(); // leave the engines something to play
                 break;
             }
         }
-        return { fen: e.fen ? new Chess(e.fen).fen() : null, moves };
+        return { fen, moves };
     }
 }
 
@@ -177,6 +179,11 @@ function inspect(file, opts = {}) {
     try {
         const s = new OpeningSuite(file, opts);
         const sample = s.get(0);
+        // nothing usable among the first entries: wrong variant for this file, most likely
+        if (!sample.fen && !(sample.moves && sample.moves.length)) {
+            const game = variantInfo(s.variant).name;
+            return { ok: false, error: s.format === 'epd' ? `The positions in ${s.name} are not legal ${game} positions.` : `The opening lines in ${s.name} can't be played in ${game}.` };
+        }
         return { ok: true, format: s.format, count: s.count, name: s.name, sample };
     } catch (e) {
         return { ok: false, error: e instanceof OpeningSuiteError ? e.message : `Could not read the file: ${e.message}` };

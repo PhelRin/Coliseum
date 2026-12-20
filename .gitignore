@@ -14,3 +14,4 @@ Engines-linux
 /eas/
 
 i18n-missing-*.json
+electron/rules.cjs

@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     listLinkedEngines: () => ipcRenderer.invoke('list-linked-engines'),
 
     getEngineOptions: (enginePath) => ipcRenderer.invoke('get-engine-options', enginePath),
+    engineVariants: (paths) => ipcRenderer.invoke('engine-variants', paths),
     saveEngineOptions: (path, options, available) => ipcRenderer.invoke('save-engine-options', { path, options, available }),
 
     getAudioSettings: () => ipcRenderer.invoke('get-audio-settings'),

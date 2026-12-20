@@ -115,10 +115,11 @@ class ConfigManager {
         const ok = await eng.waitForUciOk(17000);
         const available = [...eng.options.values()].map(({ name, type, default: def, min, max, options, special }) => ({ name, type, default: def, min, max, options, special }));
         const name = eng.name;
+        const variants = eng.features && eng.features.variants; // "normal,crazyhouse,..."
         eng.quit();
         if (failed) throw failed;
         if (!ok) throw new Error('Engine timeout reading options');
-        return { available, saved: this.getSavedOptions(enginePath), engineName: name };
+        return { available, saved: this.getSavedOptions(enginePath), engineName: name, variants: variants || '' };
     }
 
     fetchUciOptions(enginePath) {

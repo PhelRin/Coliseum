@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Chess } from 'chess.js';
+import { Game } from '../rules/variants';
 import { PieceIcon } from './PieceIcons';
 import { useAppearance, BOARDS } from '../appearance';
 import { getClassification } from '../utils/classifications';
@@ -72,7 +72,8 @@ const Arrow = ({ from, to, color, orientation }) => {
     );
 };
 
-export function ChessBoard({ fen, lastMove, lastMoveClassification, size = '650px', orientation = 'white', onPieceDrop, onSquareClick, interactive = false, allowDrag = false, arrows = [], thinFrame = false }) {
+// variant: the rules clicks follow when `interactive` (standard chess unless told otherwise)
+export function ChessBoard({ variant = 'chess', fen, lastMove, lastMoveClassification, size = '650px', orientation = 'white', onPieceDrop, onSquareClick, interactive = false, allowDrag = false, arrows = [], thinFrame = false }) {
     const [selectedSquare, setSelectedSquare] = useState(null);
     const { board: boardId } = useAppearance();
     const boardTheme = BOARDS[boardId] || BOARDS.travertine;
@@ -125,7 +126,8 @@ export function ChessBoard({ fen, lastMove, lastMoveClassification, size = '650p
     // Robust FEN parser that doesn't validate rules (allows empty board, no kings, etc)
     const getBoardFromFen = (fenStr) => {
         const board = [];
-        const rows = fenStr.split(' ')[0].split('/');
+        // variants: no Crazyhouse pocket ("[Qp]") or promoted-piece marks ("~") on the squares
+        const rows = fenStr.split(' ')[0].replace(/\[.*?\]/, '').replace(/~/g, '').split('/');
 
         for (let r = 0; r < 8; r++) {
             const row = [];
@@ -227,10 +229,12 @@ export function ChessBoard({ fen, lastMove, lastMoveClassification, size = '650p
             return;
         }
 
-        // Interactive Play Mode - Chess.js validation
+        // Interactive Play Mode - only legal moves, by the rules of the variant
         try {
-            const game = new Chess(fen || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
-            const turn = game.turn();
+            const position = new Game(variant, fen || null);
+            const legal = position.moves().filter((m) => m.from);
+            const game = { moves: ({ square: sq } = {}) => (sq ? legal.filter((m) => m.from === sq) : legal) };
+            const turn = position.turn();
 
             if (selectedSquare) {
                 if (selectedSquare === square) {
@@ -278,7 +282,7 @@ export function ChessBoard({ fen, lastMove, lastMoveClassification, size = '650p
                 }
             }
         } catch (err) {
-            console.error("Chess.js validation error in interactive click:", err);
+            console.error("Move check failed in interactive click:", err);
             setSelectedSquare(null);
         }
 

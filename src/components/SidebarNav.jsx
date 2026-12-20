@@ -4,12 +4,16 @@ import { GripVertical, Eye, EyeOff, SlidersHorizontal, Check, RotateCcw } from '
 // The main sidebar tabs. "Customize" lets people drag them into their own order and hide the
 // ones they don't use; the layout is saved in the app store ("sidebarLayout").
 //
-// items: [{ id, label, icon }] in the default order. New tabs added in later versions show up
-// at the end of a saved order, so a saved layout never hides them by accident.
+// items: [{ id, label, icon, group }] in the default order. New tabs added in later versions show
+// up at the end of a saved order, so a saved layout never hides them by accident.
+//
+// groups: [{ id, label, hint }]. The tabs are shown in these sections, in this order: the tools
+// for testing engines, and the tools for learning and playing. A tab stays in its section; the
+// order inside a section is the user's.
 
 const KEY = 'sidebarLayout';
 
-export function SidebarNav({ items, activeTab, onSelect, collapsed, onExpand, Item }) {
+export function SidebarNav({ items, groups = [], activeTab, onSelect, collapsed, onExpand, Item }) {
     const [layout, setLayout] = useState({ order: [], hidden: [] });
     const [editing, setEditing] = useState(false);
     const [dragId, setDragId] = useState(null);
@@ -34,11 +38,22 @@ export function SidebarNav({ items, activeTab, onSelect, collapsed, onExpand, It
         return out;
     }, [items, layout.order]);
 
+    // the same tabs, section by section (tabs without a known section come last, unlabelled)
+    const sections = useMemo(() => {
+        const known = new Set(groups.map((g) => g.id));
+        const out = groups.map((g) => ({ ...g, items: ordered.filter((i) => i.group === g.id) }));
+        const rest = ordered.filter((i) => !known.has(i.group));
+        if (rest.length) out.push({ id: '', label: '', items: rest });
+        return out.filter((sec) => sec.items.length);
+    }, [groups, ordered]);
+    const groupOf = (id) => (items.find((i) => i.id === id) || {}).group;
+
     const hidden = new Set(layout.hidden);
     const visibleCount = ordered.filter((i) => !hidden.has(i.id)).length;
 
     const move = (fromId, toId) => {
         if (!fromId || fromId === toId) return;
+        if (groupOf(fromId) !== groupOf(toId)) return; // a tab stays in its section
         const ids = ordered.map((i) => i.id);
         const from = ids.indexOf(fromId);
         ids.splice(from, 1);
@@ -50,7 +65,9 @@ export function SidebarNav({ items, activeTab, onSelect, collapsed, onExpand, It
     const nudge = (id, dir) => {
         const ids = ordered.map((i) => i.id);
         const i = ids.indexOf(id);
-        const j = i + dir;
+        // the next tab of the same section in that direction
+        let j = i + dir;
+        while (j >= 0 && j < ids.length && groupOf(ids[j]) !== groupOf(id)) j += dir;
         if (j < 0 || j >= ids.length) return;
         [ids[i], ids[j]] = [ids[j], ids[i]];
         save({ ...layout, order: ids });
@@ -70,9 +87,12 @@ export function SidebarNav({ items, activeTab, onSelect, collapsed, onExpand, It
     if (editing) {
         return (
             <div className="flex-1 min-h-0 flex flex-col">
-                <p className="text-[11px] text-muted-foreground px-2 pb-2 leading-snug">Drag tabs into the order you like. The eye hides a tab.</p>
+                <p className="text-[11px] text-muted-foreground px-2 pb-2 leading-snug">Drag tabs into the order you like inside each section. The eye hides a tab.</p>
                 <div className="space-y-1 flex-1 min-h-0 overflow-y-auto overflow-x-hidden -mx-1 px-1 sidebar-scroll">
-                    {ordered.map((item) => {
+                    {sections.map((sec) => (
+                        <React.Fragment key={sec.id || 'other'}>
+                            {sec.label && <SectionLabel label={sec.label} hint={sec.hint} />}
+                            {sec.items.map((item) => {
                         const off = hidden.has(item.id);
                         return (
                             <div
@@ -123,7 +143,9 @@ export function SidebarNav({ items, activeTab, onSelect, collapsed, onExpand, It
                                 </button>
                             </div>
                         );
-                    })}
+                            })}
+                        </React.Fragment>
+                    ))}
                 </div>
                 <div className="flex gap-1.5 pt-2">
                     <button type="button" onClick={() => setEditing(false)} className="flex-1 py-2 rounded-xl bg-primary text-black text-sm font-bold flex items-center justify-center gap-1.5">
@@ -145,9 +167,18 @@ export function SidebarNav({ items, activeTab, onSelect, collapsed, onExpand, It
     return (
         <div className="flex-1 min-h-0 flex flex-col">
             <nav className="space-y-1 flex-1 min-h-0 overflow-y-auto overflow-x-hidden -mx-1 px-1 sidebar-scroll">
-                {ordered.filter((i) => !hidden.has(i.id)).map((item) => (
-                    <Item key={item.id} active={activeTab === item.id} onClick={() => onSelect(item.id)} icon={item.icon} label={item.label} isSidebarCollapsed={collapsed} />
-                ))}
+                {sections.map((sec, n) => {
+                    const shown = sec.items.filter((i) => !hidden.has(i.id));
+                    if (!shown.length) return null;
+                    return (
+                        <React.Fragment key={sec.id || 'other'}>
+                            {sec.label && <SectionLabel label={sec.label} hint={sec.hint} collapsed={collapsed} first={n === 0} />}
+                            {shown.map((item) => (
+                                <Item key={item.id} active={activeTab === item.id} onClick={() => onSelect(item.id)} icon={item.icon} label={item.label} isSidebarCollapsed={collapsed} />
+                            ))}
+                        </React.Fragment>
+                    );
+                })}
             </nav>
             <button
                 type="button"
@@ -158,6 +189,16 @@ export function SidebarNav({ items, activeTab, onSelect, collapsed, onExpand, It
                 <SlidersHorizontal size={13} className="shrink-0" />
                 {!collapsed && <span>Customize</span>}
             </button>
+        </div>
+    );
+}
+
+// the heading of a sidebar section; a thin line when the sidebar is collapsed to icons
+function SectionLabel({ label, hint, collapsed = false, first = false }) {
+    if (collapsed) return first ? null : <div className="mx-3 my-2 border-t border-white/10" title={label} />;
+    return (
+        <div className={`px-3 pb-1 ${first ? 'pt-0.5' : 'pt-3'} text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground/60 select-none`} title={hint}>
+            {label}
         </div>
     );
 }

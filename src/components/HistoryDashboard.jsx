@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { pgnVariant, variantInfo } from '../rules/variants';
 import { History, Download, Trash2, CalendarDays, Eye, Search } from 'lucide-react';
 
 export function HistoryDashboard({ onAnalyzeGame }) {
@@ -179,6 +180,9 @@ export function HistoryDashboard({ onAnalyzeGame }) {
                                             <span className="px-2 py-0.5 bg-white/5 border border-white/10 rounded font-mono text-[10px] text-primary/80 shrink-0">
                                                 {match.moveCount} moves
                                             </span>
+                                        )}
+                                        {match.pgn && /\[Variant\s+"/i.test(match.pgn) && pgnVariant(match.pgn) && pgnVariant(match.pgn) !== 'chess' && (
+                                            <span className="px-2 py-0.5 bg-primary/10 border border-primary/20 rounded text-[10px] font-semibold text-primary shrink-0">{variantInfo(pgnVariant(match.pgn)).name}</span>
                                         )}
                                         <span className="truncate">{match.reason}</span>
                                     </div>

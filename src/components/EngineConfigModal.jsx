@@ -1,3 +1,4 @@
+import { VARIANTS, uciVariantSupport, xboardVariantSupport } from '../rules/variants';
 import React, { useState, useEffect } from 'react';
 import { Settings, X, Save, RotateCcw, Gauge, Image as ImageIcon } from 'lucide-react';
 import { setEngineLogo } from './EngineLogo';
@@ -8,6 +9,7 @@ export function EngineConfigModal({ engine, onClose }) {
     const [values, setValues] = useState({});
     const [loading, setLoading] = useState(true);
     const [protocol, setProtocol] = useState(null); // { protocol, mode }
+    const [plays, setPlays] = useState(null); // names of the variants the engine lists
     const [link, setLink] = useState(null); // { linked, copy }: for a linked engine, whether it runs as a copy
     const [loadError, setLoadError] = useState(null);
     const [reload, setReload] = useState(0);
@@ -66,8 +68,14 @@ export function EngineConfigModal({ engine, onClose }) {
             window.electronAPI.getEngineOptions(engine.path).then(data => {
                 setProtocol({ protocol: data.protocol || 'uci', mode: data.protocolMode || 'auto' });
                 // buttons ("Clear Hash") are actions, not settings: they are never saved or sent
-                const settings = data.available.filter(opt => opt.type !== 'button');
+                // the variant is chosen per game in the setup screens, so its two options aren't settings
+                const perGame = (opt) => ['uci_variant', 'uci_chess960'].includes(String(opt.name).toLowerCase());
+                const settings = data.available.filter(opt => opt.type !== 'button' && !perGame(opt));
                 setOptions(settings);
+                const support = data.protocol === 'xboard'
+                    ? xboardVariantSupport(data.variants)
+                    : uciVariantSupport(data.available.map((o) => ({ name: o.name, vars: o.options || [] })));
+                setPlays(VARIANTS.filter((v) => support[v.id]).map((v) => v.name));
                 // the engine's defaults, with the saved settings on top
                 const initialValues = {};
                 const saved = data.saved || {};
@@ -156,6 +164,19 @@ export function EngineConfigModal({ engine, onClose }) {
                             ))}
                         </div>
                     </div>
+                    {plays && (
+                        <div className="bg-black/20 border border-white/5 rounded-xl p-3">
+                            <div className="text-sm font-medium text-foreground">Plays</div>
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                                {plays.map((name) => (
+                                    <span key={name} className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-primary/10 border border-primary/20 text-primary">{name}</span>
+                                ))}
+                            </div>
+                            <div className="text-xs text-muted-foreground mt-2">
+                                {plays.length > 1 ? 'The game type is chosen in Quick Match and Tournament; Coliseum sets it on the engine before each game.' : 'This engine lists standard chess only.'}
+                            </div>
+                        </div>
+                    )}
                     <div className="flex flex-wrap items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-xl p-3">
                         <div className="min-w-0 flex-1">
                             <div className="text-sm font-medium text-foreground flex items-center gap-2">
