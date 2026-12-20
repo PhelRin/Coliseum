@@ -4,6 +4,7 @@ import { LiveGameCard } from './live/LiveGameCard';
 import { useLiveGames, useNow } from './live/useLive';
 import { FORMATS } from './TournamentSetup';
 import { EasCard } from './eas/EasCard';
+import { variantInfo } from '../rules/variants';
 import { EngineLogo } from './EngineLogo';
 
 const fmtPts = (x) => (x === undefined || x === null ? '–' : Number.isInteger(x) ? String(x) : x.toFixed(1));
@@ -159,6 +160,7 @@ export function TournamentDashboard({ onExit, onOpenEas }) {
                                 {cfg.type === 'sprt' && <span className="text-muted-foreground font-normal"> · {cfg.engines[0]?.name} vs {cfg.engines[1]?.name}</span>}
                             </h2>
                             <p className="text-xs text-muted-foreground">
+                                {cfg.variant && cfg.variant !== 'chess' && <span className="text-primary font-semibold">{variantInfo(cfg.variant).name} · </span>}
                                 {cfg.engines.length} engines · {tcLabel(cfg.settings)} · {concurrency} at a time
                                 {cfg.type === 'swiss' && p.totalRounds ? ` · round ${p.round} of ${p.totalRounds}` : ''}
                             </p>
@@ -227,7 +229,8 @@ export function TournamentDashboard({ onExit, onOpenEas }) {
                 {(cfg.type === 'round_robin' || cfg.type === 'swiss') && <StandingsTable rows={snap.standings.rows} type={cfg.type} />}
                 {cfg.type === 'round_robin' && cfg.engines.length <= 12 && <CrossTable rows={snap.standings.rows} />}
                 {isKnockout && <Bracket matches={snap.matches} champion={snap.standings.champion} />}
-                {isOver && p.games > 0 && <EasCard type={cfg.type} label={`${fmt.title} (${cfg.engines.length} engines)`} onOpenEas={onOpenEas} />}
+                {/* the EAS tool scores standard chess games only */}
+                {isOver && p.games > 0 && (!cfg.variant || cfg.variant === 'chess') && <EasCard type={cfg.type} label={`${fmt.title} (${cfg.engines.length} engines)`} onOpenEas={onOpenEas} />}
                 {isOver && <RecentGames games={recent} />}
             </div>
         </div>

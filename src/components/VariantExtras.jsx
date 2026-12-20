@@ -46,13 +46,13 @@ export function VariantExtras({ fen, color, size = 18, onPick = null, picked = n
     return (
         <span className={`flex items-center gap-1.5 shrink-0 ${className}`}>
             {pockets && (
-                <span className="flex items-center gap-0.5 rounded-md bg-black/25 border border-white/5 px-1 py-0.5" style={{ minHeight: size + 6 }} title="Pieces in hand (Crazyhouse)">
-                    {held.length === 0 && <span className="text-[10px] text-muted-foreground/50 px-1">–</span>}
+                <span className="flex items-center gap-0.5 rounded-md bg-[#8c7a63] border border-black/30 px-1 py-0.5 shadow-inner" style={{ minHeight: size + 6 }} title="Pieces in hand (Crazyhouse)">
+                    {held.length === 0 && <span className="text-[10px] text-black/50 px-1">–</span>}
                     {held.map((t) => {
                         const inner = (
                             <>
                                 <span style={{ width: size, height: size }} className="block"><PieceIcon type={t} color={color} className="w-full h-full" /></span>
-                                {mine[t] > 1 && <span className="text-[10px] font-mono font-bold text-foreground -ml-0.5">{mine[t]}</span>}
+                                {mine[t] > 1 && <span className="text-[10px] font-mono font-bold text-black -ml-0.5 pr-0.5">{mine[t]}</span>}
                             </>
                         );
                         if (!onPick) return <span key={t} className="flex items-center">{inner}</span>;

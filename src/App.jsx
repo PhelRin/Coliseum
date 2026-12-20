@@ -19,20 +19,29 @@ import { BoardEditor } from './components/BoardEditor';
 import { PlayView } from './components/PlayView';
 import { SidebarNav } from './components/SidebarNav';
 import { BooksView } from './components/BooksView';
+import { GameViewer } from './components/GameViewer';
+import { pgnVariant } from './rules/variants';
+
+// The sidebar has two sections. "Engines" is everything for running and testing engines;
+// "Learn" is everything for a person's own chess: playing, reviewing games, tactics.
+const NAV_GROUPS = [
+    { id: 'engines', label: 'Engines', hint: 'Run, test and compare chess engines' },
+    { id: 'learn', label: 'Learn', hint: 'Play, review your games and train tactics' },
+];
 
 // the sidebar tabs in their default order (people can reorder and hide them: "Customize")
 const NAV_ITEMS = [
-    { id: 'play', label: 'Play', icon: <Play /> },
-    { id: 'home', label: 'Tournament', icon: <Trophy /> },
-    { id: 'match', label: 'Quick Match', icon: <Sword /> },
-    { id: 'analysis', label: 'Game Analysis', icon: <Activity /> },
-    { id: 'board-editor', label: 'Board Editor', icon: <Grid /> },
-    { id: 'training', label: 'Tactics Trainer', icon: <Zap /> },
-    { id: 'twitch', label: 'Twitch', icon: <Twitch /> },
-    { id: 'history', label: 'Archive', icon: <History /> },
-    { id: 'elo', label: 'Elo Estimation', icon: <Activity /> },
-    { id: 'eas', label: 'Aggressiveness', icon: <Flame /> },
-    { id: 'engines', label: 'Engines & Books', icon: <FolderOpen /> },
+    { id: 'home', group: 'engines', label: 'Tournament', icon: <Trophy /> },
+    { id: 'match', group: 'engines', label: 'Quick Match', icon: <Sword /> },
+    { id: 'elo', group: 'engines', label: 'Elo Estimation', icon: <TrendingUp /> },
+    { id: 'eas', group: 'engines', label: 'Aggressiveness', icon: <Flame /> },
+    { id: 'history', group: 'engines', label: 'Archive', icon: <History /> },
+    { id: 'twitch', group: 'engines', label: 'Twitch', icon: <Twitch /> },
+    { id: 'engines', group: 'engines', label: 'Engines & Books', icon: <FolderOpen /> },
+    { id: 'play', group: 'learn', label: 'Play', icon: <Play /> },
+    { id: 'analysis', group: 'learn', label: 'Game Analysis', icon: <Activity /> },
+    { id: 'training', group: 'learn', label: 'Tactics Trainer', icon: <Zap /> },
+    { id: 'board-editor', group: 'learn', label: 'Board Editor', icon: <Grid /> },
 ];
 
 function App() {
@@ -49,7 +58,15 @@ function App() {
     const [selectedAnalysisPgn, setSelectedAnalysisPgn] = useState(null);
     const [autoAnalyze, setAutoAnalyze] = useState(false);
 
+    const [viewerPgn, setViewerPgn] = useState(null); // a variant game being replayed
+
     const handleAnalyzePosition = (fenOrPgn, autoStartAnalysis = false) => {
+        // Game Analysis reviews standard chess. A game in another variant (or Chess960) opens in
+        // the replay window instead, which follows that variant's rules.
+        if (typeof fenOrPgn === 'string' && /\[Variant\s+"/i.test(fenOrPgn) && pgnVariant(fenOrPgn) !== 'chess') {
+            setViewerPgn(fenOrPgn);
+            return;
+        }
         setSelectedAnalysisPgn(fenOrPgn);
         setAutoAnalyze(autoStartAnalysis);
         setActiveTab('analysis');
@@ -248,6 +265,7 @@ function App() {
 
                 <SidebarNav
                     items={NAV_ITEMS}
+                    groups={NAV_GROUPS}
                     activeTab={activeTab}
                     onSelect={handleTabChange}
                     collapsed={isSidebarCollapsed}
@@ -464,6 +482,7 @@ function App() {
                 </div>
             )}
 
+            {viewerPgn && <GameViewer pgn={viewerPgn} onClose={() => setViewerPgn(null)} />}
             {showSettings && (
                 <SettingsModal
                     onClose={() => {
