@@ -42,7 +42,7 @@ Tournaments, SPRT tests and Quick Match can be played in any of these games. Pic
 
 Coliseum knows the rules of each game itself, so it referees every move, ends the game the moment a variant's own win condition is met, and writes PGN with the right `[Variant]` tag. The live boards show Crazyhouse pockets and Three-check counters, and finished variant games replay in a viewer that follows the same rules.
 
-- **Engines.** An engine has to support the variant: a UCI engine lists it under `UCI_Variant` (or has `UCI_Chess960` for Chess960), a WinBoard engine in its `variants` feature. Coliseum asks each engine, shows which games it plays in its settings, and won't start an event with an engine that can't play the chosen game. [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish) plays all of them.
+- **Engines.** An engine has to support the variant: a UCI engine lists it under `UCI_Variant` (or has `UCI_Chess960` for Chess960), a WinBoard engine in its `variants` feature. Coliseum asks each engine, shows which games it plays in its settings, and won't start an event with an engine that can't play the chosen game. [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish) plays all of them, and it comes with Coliseum.
 - **Openings.** Every variant has its own built-in set of 50 balanced positions (a few quiet moves into the game, checked with Fairy-Stockfish). EPD and PGN opening files work in every variant too. Polyglot books are for standard chess.
 - **Ratings.** Engine ratings, career records, Elo estimation and the aggressiveness score count standard chess games only, so a variant event never changes them.
 
@@ -130,7 +130,7 @@ You may also find the Coliseum folder in your AppData.
 - **AppImage:** download `Coliseum-<version>-x86_64.AppImage`, make it executable (`chmod +x Coliseum-*.AppImage`) and run it.
 - **Debian / Ubuntu:** install `coliseum_<version>_amd64.deb` with `sudo apt install ./coliseum_*_amd64.deb`.
 
-AggroChess and Stockfish come with Coliseum on both systems. On Linux, the engines and books you add are kept in `~/.config/coliseum`. Linux engines are regular executable programs (no `.exe`).
+AggroChess 5.0, Stockfish 19 and Fairy-Stockfish (which plays every variant) come with Coliseum on both systems. On Linux, the engines and books you add are kept in `~/.config/coliseum`. Linux engines are regular executable programs (no `.exe`).
 
 Coliseum checks for updates by itself. When a new version is out it downloads in the background, and you can install it with one click when it's ready.
 

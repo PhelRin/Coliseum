@@ -14,6 +14,11 @@ Coliseum now runs engine games in Chess960 and seven chess variants, and the sid
 - The sidebar now has two labelled sections. **Engines**: Tournament, Quick Match, Elo Estimation, Aggressiveness, Archive, Twitch, Engines & Books. **Learn**: Play, Game Analysis, Tactics Trainer, Board Editor.
 - Customize still lets you reorder and hide tabs. A tab stays in its own section, and an order you saved before is kept.
 
+### Bundled engines
+- **Fairy-Stockfish** now comes with Coliseum, so every variant works straight after installing. It is built from the newest Fairy-Stockfish source (4 December 2026), since its last tagged release dates from 2021.
+- **AggroChess 5.0.0** replaces 4.7.0.
+- **Stockfish 19**, the current release.
+
 ### Changed
 - **Coliseum is now GPL-3.0-or-later.** The rules of the variants come from chessops, the GPL library behind Lichess, so Coliseum moves from MIT to the GPL. Nothing changes for using it: it stays free and open source.
 - An engine's `UCI_Variant` and `UCI_Chess960` options no longer appear among its settings. Coliseum sets them before each game.
