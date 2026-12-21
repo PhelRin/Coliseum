@@ -21,7 +21,7 @@ Run automated tournaments between any number of UCI or WinBoard chess engines. E
 - **Knockout** and **Double Knockout**: a level match goes to two more 2-game tiebreaks, then sudden-death games, so a draw never decides who goes through.
 - **SPRT Test**: is a new build of your engine stronger? Two engines play game pairs until a sequential probability ratio test accepts H0 or H1, the way Fishtest and OpenBench test engines (see below).
 
-Games can use a clock (bullet, blitz, rapid or your own), a fixed time per move, a fixed search depth or a fixed number of nodes. Start them from a built-in set of 50 balanced openings, an EPD or PGN opening suite (such as the 8-move or UHO suites, in order or shuffled), your own Polyglot opening book, or the normal starting position. Adjudication ends games that are already decided: a resign rule when both engines agree a side is lost, a draw rule when both scores stay near zero, and an optional move limit. Several games can run at once (Coliseum suggests a safe number for your CPU). Unfinished tournaments can be resumed later, and the whole event exports as one PGN with full headers.
+Games can use a clock (bullet, blitz, rapid or your own), a fixed time per move, a fixed search depth or a fixed number of nodes. Start them from a built-in set of 50 balanced openings, an EPD or PGN opening suite (such as the 8-move or UHO suites, in order or shuffled), your own Polyglot opening book, or the normal starting position. Adjudication ends games that are already decided: a resign rule when both engines agree a side is lost, a draw rule when both scores stay near zero, and an optional move limit. Several games can run at once (Coliseum suggests a safe number for your CPU). Unfinished tournaments can be resumed later, and the whole event exports as one PGN with full headers. The **Standings** button saves the final table as CSV, TXT or HTML, with the tiebreaks, the cross table of a round robin, the per-opponent scores of a gauntlet, the matches of a knockout or the verdict of an SPRT test.
 
 ### Chess960 and Variants
 Tournaments, SPRT tests and Quick Match can be played in any of these games. Pick one at the top of the setup screen:
@@ -80,7 +80,7 @@ Play against AggroChess, an aggressive engine in the spirit of Mikhail Tal that 
 Play a single game between two engines, or between you and an engine with full control over each side's time and opening book, in standard chess or any variant (you can drop Crazyhouse pieces from your pocket by clicking or dragging them). Finished games are saved to the Archive, where you can search them and export PGNs.
 
 ### Opening Books
-The **Engines & Books** page has a tab for your Polyglot (.bin) opening books. Each one shows its size, its number of positions and its favourite first moves. You can add books with a button or by dropping them on the window, delete the ones you don't need, and explore any book move by move on a board.
+The **Engines & Books** page lists your engines A to Z, with a search box and sorting by rating or by games played, so a collection of fifty engines stays easy to find your way in. It also has a tab for your Polyglot (.bin) opening books. Each one shows its size, its number of positions and its favourite first moves. You can add books with a button or by dropping them on the window, delete the ones you don't need, and explore any book move by move on a board.
 
 ![Exploring an opening book](docs/screenshots/books.png)
 

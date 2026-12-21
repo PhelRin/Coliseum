@@ -542,7 +542,7 @@ export function TournamentSetup({ onStart }) {
                                                 {on && <Check size={13} className="text-black" strokeWidth={3} />}
                                             </div>
                                             <div className="min-w-0 flex-1">
-                                                <div className="font-semibold text-sm text-foreground truncate flex items-center gap-2" title={engineName(e)}><EngineLogo path={e.path} height={16} /><span className="truncate">{engineName(e)}</span></div>
+                                                <div className="font-semibold text-sm text-foreground truncate flex items-center gap-2" title={engineName(e)}><EngineLogo path={e.path} height={20} /><span className="truncate">{engineName(e)}</span></div>
                                                 <div className="flex items-center gap-1.5 mt-0.5">
                                                     <span className="text-[11px] font-mono text-primary">{r}</span>
                                                     <span className={`text-[8px] uppercase tracking-wider px-1.5 py-0.5 rounded border ${tier.badgeClass}`}>{tier.title}</span>

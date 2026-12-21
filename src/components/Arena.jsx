@@ -425,7 +425,7 @@ function EnginePanel({ name, path, info, color, time, rating, active }) {
                 <div className="flex justify-between items-start mb-4">
                     <div className="min-w-0 flex-1 pr-2">
                         <h3 className="font-bold text-lg truncate text-foreground flex items-center gap-2" title={name}>
-                            <EngineLogo path={path} height={22} />
+                            <EngineLogo path={path} height={26} />
                             <span className="truncate">{name}</span>
                         </h3>
                         {rating !== undefined && tier && (

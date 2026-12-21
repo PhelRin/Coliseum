@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BookOpen, Settings, Play, Sword, Trophy, FolderOpen, CircuitBoard, Activity, TrendingUp, Twitch, History, Heart, Volume2, VolumeX, RotateCcw, Zap, Grid, Flame, Link2, Unlink, AlertTriangle, Copy, X } from 'lucide-react';
+import { BookOpen, Settings, Play, Sword, Trophy, FolderOpen, CircuitBoard, Activity, TrendingUp, Twitch, History, Heart, Volume2, VolumeX, RotateCcw, Zap, Grid, Flame, Link2, Unlink, AlertTriangle, Copy, X, Search } from 'lucide-react';
 import { MatchSetup } from './components/MatchSetup';
 import { Arena } from './components/Arena';
 import { TournamentSetup } from './components/TournamentSetup';
@@ -575,6 +575,22 @@ function EnginesView() {
     const [careerStats, setCareerStats] = useState({});
     const [editingEngine, setEditingEngine] = useState(null);
     const [viewingStatsEngine, setViewingStatsEngine] = useState(null);
+    const [query, setQuery] = useState('');
+    // 'name' (A to Z, the default), 'rating' (strongest first) or 'games' (most played first)
+    const [sortBy, setSortBy] = useState(() => {
+        try {
+            const s = localStorage.getItem('enginesSort');
+            return s === 'rating' || s === 'games' ? s : 'name';
+        } catch (e) {
+            return 'name';
+        }
+    });
+    const chooseSort = (s) => {
+        setSortBy(s);
+        try {
+            localStorage.setItem('enginesSort', s);
+        } catch (e) { /* not available */ }
+    };
 
     const fetchEngines = async () => {
         if (window.electronAPI) {
@@ -583,7 +599,8 @@ function EnginesView() {
                 const linked = (window.electronAPI.listLinkedEngines && await window.electronAPI.listLinkedEngines()) || [];
                 const stats = await window.electronAPI.getStore('engineCareerStats') || {};
                 // linked engines whose file is gone still show, so they can be relinked or removed
-                setEngines([...(foundEngines || []), ...linked.filter((l) => l.missing)]);
+                const all = [...(foundEngines || []), ...linked.filter((l) => l.missing)];
+                setEngines(all.sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true, sensitivity: 'base' })));
                 setCareerStats(stats);
             } catch (e) {
                 console.error("Failed to load engines or stats:", e);
@@ -644,6 +661,17 @@ function EnginesView() {
         }
     };
 
+    // the list as shown: filtered by the search box, in the chosen order (the list itself is A to Z)
+    const q = query.trim().toLowerCase();
+    const ratingOf = (e) => (careerStats[e.path] && Number.isFinite(careerStats[e.path].rating) ? careerStats[e.path].rating : 1500);
+    const gamesOf = (e) => {
+        const s = careerStats[e.path];
+        return s ? (s.wins || 0) + (s.draws || 0) + (s.losses || 0) : 0;
+    };
+    const shown = engines
+        .filter((e) => !q || String(e.name).toLowerCase().includes(q))
+        .sort((a, b) => (sortBy === 'rating' ? ratingOf(b) - ratingOf(a) : sortBy === 'games' ? gamesOf(b) - gamesOf(a) : 0));
+
     return (
         <div className="relative space-y-6 min-h-[500px] h-full">
 
@@ -695,6 +723,46 @@ function EnginesView() {
                 </div>
             </div>
 
+            {engines.length > 0 && (
+                <div className="flex flex-wrap items-center gap-3">
+                    <div className="relative flex-1 min-w-[220px] max-w-md">
+                        <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                        <input
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
+                            placeholder="Search engines…"
+                            aria-label="Search engines"
+                            className="w-full bg-card border border-white/5 rounded-xl pl-10 pr-9 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50"
+                        />
+                        {query && (
+                            <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-muted-foreground hover:text-foreground">
+                                <X size={14} />
+                            </button>
+                        )}
+                    </div>
+                    <div className="flex gap-1 bg-card border border-white/5 rounded-xl p-1" role="group" aria-label="Sort engines">
+                        {[['name', 'A–Z'], ['rating', 'Rating'], ['games', 'Most games']].map(([id, label]) => (
+                            <button
+                                key={id}
+                                type="button"
+                                onClick={() => chooseSort(id)}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${sortBy === id ? 'bg-primary text-black' : 'text-muted-foreground hover:text-foreground hover:bg-white/5'}`}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                    <span className="text-xs text-muted-foreground font-mono">{q ? `${shown.length} of ${engines.length} engines` : engines.length === 1 ? '1 engine' : `${engines.length} engines`}</span>
+                </div>
+            )}
+
+            {engines.length > 0 && shown.length === 0 && (
+                <div className="h-40 flex flex-col items-center justify-center border border-dashed border-white/10 rounded-2xl bg-card/50">
+                    <p className="text-muted-foreground text-sm">{`No engine matches "${query.trim()}".`}</p>
+                </div>
+            )}
+
             {engines.length === 0 ? (
                 <div className="h-64 flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-2xl bg-card/50">
                     <CircuitBoard className="w-12 h-12 text-muted-foreground/30 mb-4" />
@@ -703,7 +771,7 @@ function EnginesView() {
                 </div>
             ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                    {engines.map((engine, i) => {
+                    {shown.map((engine, i) => {
                         const stats = careerStats[engine.path] || { rating: 1500 };
                         const tier = getRatingTier(stats.rating);
                         return (
