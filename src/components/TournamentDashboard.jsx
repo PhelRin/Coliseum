@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Trophy, Square, Download, Crown, Swords, Clock, ArrowLeft, Activity, ListOrdered, GitMerge, Medal } from 'lucide-react';
+import { Trophy, Square, Download, Crown, Swords, Clock, ArrowLeft, Activity, ListOrdered, GitMerge, Medal, Table2 } from 'lucide-react';
+import { exportStandings, STANDINGS_FORMATS } from '../utils/standingsExport';
 import { LiveGameCard } from './live/LiveGameCard';
 import { useLiveGames, useNow } from './live/useLive';
 import { FORMATS } from './TournamentSetup';
@@ -60,6 +61,7 @@ export function WDL({ w, d, l }) {
 export function TournamentDashboard({ onExit, onOpenEas }) {
     const [snap, setSnap] = useState(null);
     const [ended, setEnded] = useState(null); // null | 'finished' | 'stopped'
+    const [tableMenu, setTableMenu] = useState(false); // the Standings export menu
     const [featuredSlot, setFeaturedSlot] = useState(null);
     const [endedAt, setEndedAt] = useState(null);
     const [warning, setWarning] = useState(null);
@@ -140,6 +142,18 @@ export function TournamentDashboard({ onExit, onOpenEas }) {
         if (filePath) await window.electronAPI.saveFileContent(filePath, pgn);
     };
 
+    // The standings as a file: CSV, TXT or HTML, picked from the button's small menu.
+    const exportTable = async (format) => {
+        setTableMenu(false);
+        const variantName = cfg.variant && cfg.variant !== 'chess' ? variantInfo(cfg.variant).name : null;
+        const filePath = await window.electronAPI.dialogSaveFile({
+            title: 'Export standings',
+            defaultPath: `coliseum_${cfg.type}_standings_${new Date().toISOString().slice(0, 10)}.${format.extension}`,
+            filters: [{ name: `${format.label} file`, extensions: [format.extension] }],
+        });
+        if (filePath) await window.electronAPI.saveFileContent(filePath, exportStandings(snap, format.id, { variantName }));
+    };
+
     const recent = snap.sprt
         ? (snap.sprt.recent || []).map((r, i) => ({ id: `s${i}`, white: { name: r.white }, black: { name: r.black }, result: { winner: r.winner, reason: r.reason } }))
         : snap.games.filter((g) => g.status === 'done' && g.result).slice(-14).reverse();
@@ -181,6 +195,25 @@ export function TournamentDashboard({ onExit, onOpenEas }) {
                         <button onClick={exportPgn} disabled={!p.games} className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-sm flex items-center gap-2 disabled:opacity-30">
                             <Download size={14} /> PGN
                         </button>
+                        <div className="relative">
+                            <button onClick={() => setTableMenu((v) => !v)} disabled={!p.games} aria-haspopup="menu" aria-expanded={tableMenu} title="Save the standings table as a file" className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-sm flex items-center gap-2 disabled:opacity-30">
+                                <Table2 size={14} /> Standings
+                            </button>
+                            {tableMenu && (
+                                <>
+                                    <div className="fixed inset-0 z-40" onClick={() => setTableMenu(false)} />
+                                    <div role="menu" className="absolute right-0 mt-2 z-50 w-64 bg-card border border-white/10 rounded-xl shadow-2xl p-1.5">
+                                        <div className="px-2.5 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Export standings as</div>
+                                        {STANDINGS_FORMATS.map((f) => (
+                                            <button key={f.id} role="menuitem" type="button" onClick={() => exportTable(f)} className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-white/10 flex items-baseline gap-2">
+                                                <span className="font-semibold text-sm text-foreground w-11 shrink-0">{f.label}</span>
+                                                <span className="text-xs text-muted-foreground">{f.hint}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </>
+                            )}
+                        </div>
                         {isOver ? (
                             <button onClick={onExit} className="px-3 py-2 rounded-xl bg-primary text-black font-bold text-sm flex items-center gap-2">
                                 <ArrowLeft size={14} /> Lobby
@@ -321,7 +354,7 @@ function GauntletTable({ g }) {
                         {g.opponents.map((o) => (
                             <tr key={o.path} className="border-t border-white/5">
                                 <td className="px-4 py-2.5 max-w-[220px]">
-                                    <div className="font-semibold text-foreground truncate flex items-center gap-2" title={o.name}><EngineLogo path={o.path} height={16} /><span className="truncate">{o.name}</span></div>
+                                    <div className="font-semibold text-foreground truncate flex items-center gap-2" title={o.name}><EngineLogo path={o.path} height={22} /><span className="truncate">{o.name}</span></div>
                                     <div className="text-[11px] text-muted-foreground">{fmtPts(o.points)} / {o.games} · {o.games ? Math.round((o.points / o.games) * 100) : 0}%</div>
                                 </td>
                                 <td className="px-2 py-2.5 text-right font-mono text-xs text-muted-foreground hidden sm:table-cell">{o.rating ?? '–'}</td>
@@ -456,7 +489,7 @@ function StandingsTable({ rows, type }) {
                             <tr key={r.path} className={`border-t border-white/5 ${i === 0 && r.played ? 'bg-primary/[0.04]' : ''}`}>
                                 <td className="pl-4 pr-1 py-2.5 font-mono text-xs text-muted-foreground">{i === 0 && r.played ? <Medal size={14} className="text-yellow-400" /> : i + 1}</td>
                                 <td className="px-2 py-2.5 max-w-[240px]">
-                                    <div className="font-semibold text-foreground truncate flex items-center gap-2" title={r.name}><EngineLogo path={r.path} height={16} /><span className="truncate">{r.name}</span></div>
+                                    <div className="font-semibold text-foreground truncate flex items-center gap-2" title={r.name}><EngineLogo path={r.path} height={22} /><span className="truncate">{r.name}</span></div>
                                     <div className="text-[11px] text-muted-foreground">{r.played} games</div>
                                 </td>
                                 <td className="px-2 py-2.5 text-right font-mono font-bold text-foreground">{fmtPts(r.points)}</td>
@@ -490,7 +523,7 @@ function CrossTable({ rows }) {
                     <tbody>
                         {rows.map((r, i) => (
                             <tr key={r.path} className="border-t border-white/5">
-                                <td className="px-3 py-1.5 whitespace-nowrap text-foreground" title={r.name}><span className="inline-flex items-center gap-1.5"><span className="font-mono text-muted-foreground mr-0.5">{i + 1}</span><EngineLogo path={r.path} height={14} />{short(r.name)}</span></td>
+                                <td className="px-3 py-1.5 whitespace-nowrap text-foreground" title={r.name}><span className="inline-flex items-center gap-1.5"><span className="font-mono text-muted-foreground mr-0.5">{i + 1}</span><EngineLogo path={r.path} height={19} />{short(r.name)}</span></td>
                                 {rows.map((c) => {
                                     if (c.path === r.path) return <td key={c.path} className="bg-white/[0.03]" />;
                                     const v = r.vs.find((x) => x.path === c.path);
@@ -567,7 +600,7 @@ function BracketMatch({ m }) {
         return (
             <div className={`flex items-center gap-2 px-2.5 py-1.5 ${won ? 'bg-primary/10' : ''}`}>
                 {e && e.seed && !ph && <span className="text-[9px] font-mono text-muted-foreground w-3 shrink-0">{e.seed}</span>}
-                {e && !ph && !e.isBye && <EngineLogo path={e.path} height={13} />}
+                {e && !ph && !e.isBye && <EngineLogo path={e.path} height={17} />}
                 <span className={`truncate text-xs flex-1 min-w-0 ${ph || (e && e.isBye) ? 'text-muted-foreground/50 italic' : won ? 'text-primary font-semibold' : lost ? 'text-muted-foreground line-through decoration-white/20' : 'text-foreground'}`} title={e ? e.name : ''}>
                     {e ? e.name : '—'}
                 </span>
@@ -596,9 +629,9 @@ function RecentGames({ games }) {
             <div className="divide-y divide-white/5">
                 {games.map((g) => (
                     <div key={g.id} className="flex items-center gap-3 px-4 py-2 text-sm min-w-0">
-                        <span className="flex-1 min-w-0 flex items-center justify-end gap-2" title={g.white.name}><span className="truncate text-foreground">{g.white.name}</span><EngineLogo path={g.white.path} height={14} /></span>
+                        <span className="flex-1 min-w-0 flex items-center justify-end gap-2" title={g.white.name}><span className="truncate text-foreground">{g.white.name}</span><EngineLogo path={g.white.path} height={19} /></span>
                         <span className={`font-mono text-xs px-2 py-0.5 rounded shrink-0 ${g.result.winner === 'draw' ? 'bg-white/5 text-muted-foreground' : 'bg-primary/10 text-primary'}`}>{resultText(g.result.winner)}</span>
-                        <span className="flex-1 min-w-0 flex items-center gap-2" title={g.black.name}><EngineLogo path={g.black.path} height={14} /><span className="truncate text-foreground">{g.black.name}</span></span>
+                        <span className="flex-1 min-w-0 flex items-center gap-2" title={g.black.name}><EngineLogo path={g.black.path} height={19} /><span className="truncate text-foreground">{g.black.name}</span></span>
                         <span className="hidden md:block w-40 truncate text-[11px] text-muted-foreground" title={g.result.reason}>{g.result.reason}</span>
                     </div>
                 ))}

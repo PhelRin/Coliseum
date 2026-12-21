@@ -1092,7 +1092,9 @@ function computeStandings(st) {
     Object.values(rows).forEach((r) => {
         r.buchholz = r.opponents.reduce((acc, p) => acc + (rows[p] ? rows[p].points : 0), 0);
         r.sonnebornBerger = Object.entries(r.vs).reduce((acc, [p, v]) => acc + v.points * (rows[p] ? rows[p].points : 0), 0);
-        r.scorePct = r.played ? (r.points / r.played) * 100 : 0;
+        // the score in games actually played: a Swiss bye adds points but is not a game, so it
+        // stays out of the percentage (it used to push it past 100)
+        r.scorePct = r.played ? ((r.wins + r.draws / 2) / r.played) * 100 : 0;
     });
     const list = Object.values(rows).sort(
         (x, y) => y.points - x.points || y.buchholz - x.buchholz || y.sonnebornBerger - x.sonnebornBerger || y.wins - x.wins

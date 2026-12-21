@@ -192,7 +192,7 @@ export function EloEstimationDashboard() {
                                             <div className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${on ? 'bg-primary border-primary' : 'border-white/20'}`}>{on && <Check size={13} className="text-black" strokeWidth={3} />}</div>
                                             <div className="min-w-0 flex-1">
                                                 <div className="font-semibold text-sm truncate text-foreground flex items-center gap-2" title={nameOf(e)}>
-                                                    <EngineLogo path={e.path} height={16} />
+                                                    <EngineLogo path={e.path} height={20} />
                                                     <span className="truncate">{nameOf(e)}</span>
                                                     {anchor && anchor.path === e.path && <Anchor size={11} className="inline ml-1.5 text-primary" />}
                                                 </div>
@@ -372,7 +372,7 @@ function LiveView({ status, logs, live, now, chartSet, setChartSet, onBack }) {
                                         <div className="min-w-0">
                                             <button onClick={() => toggleChart(r.path)} title={slot !== undefined ? 'Hide from chart' : 'Show on chart'} className="flex items-center gap-2 min-w-0 max-w-full text-left">
                                                 <span className="w-2.5 h-2.5 rounded-full shrink-0 border" style={slot !== undefined ? { background: SERIES[slot], borderColor: SERIES[slot] } : { borderColor: 'rgba(255,255,255,0.25)' }} />
-                                                <EngineLogo path={r.path} height={16} />
+                                                <EngineLogo path={r.path} height={20} />
                                                 <span className="font-semibold text-sm text-foreground truncate">{r.name}</span>
                                                 {status.anchor && status.anchor.path === r.path && <Anchor size={11} className="text-primary shrink-0" />}
                                             </button>

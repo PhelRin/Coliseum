@@ -286,6 +286,8 @@ const createWindow = () => {
         return fileList;
     };
 
+    const byName = (a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true, sensitivity: 'base' });
+
     ipcMain.handle('scan-engines', async () => {
         let found = [];
         for (const dir of dirsFor('engines')) {
@@ -300,7 +302,8 @@ const createWindow = () => {
             if (e.missing || found.some((f) => samePath(f.path, e.path))) continue;
             found.push({ name: e.name, path: e.path, linked: true, copy: e.copy });
         }
-        return found;
+        // A to Z by name in every list and picker ("Stockfish 9" before "Stockfish 17")
+        return found.sort(byName);
     });
 
     // ---- Linked engines
@@ -359,7 +362,7 @@ const createWindow = () => {
                 console.error('Book scan failed:', dir, e);
             }
         }
-        return fileList;
+        return fileList.sort(byName);
     });
 
     ipcMain.handle('open-engines-folder', () => {

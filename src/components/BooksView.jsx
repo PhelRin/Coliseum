@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Chess } from 'chess.js';
-import { BookOpen, FolderOpen, Plus, Trash2, ArrowLeft, RotateCcw, ChevronLeft } from 'lucide-react';
+import { BookOpen, FolderOpen, Plus, Trash2, ArrowLeft, RotateCcw, ChevronLeft, Search, X } from 'lucide-react';
 import { ChessBoard } from './ChessBoard';
 
 // Opening books (Polyglot .bin): see what's installed, add and remove books, and explore a
@@ -14,6 +14,7 @@ export function BooksView() {
     const [info, setInfo] = useState({}); // path -> book-info result
     const [open, setOpen] = useState(null); // book being explored
     const [busy, setBusy] = useState(false);
+    const [query, setQuery] = useState('');
 
     const refresh = async () => {
         if (!window.electronAPI) return;
@@ -53,6 +54,9 @@ export function BooksView() {
 
     if (open) return <BookExplorer book={open} onBack={() => setOpen(null)} />;
 
+    // books come A to Z; the search box narrows them by name
+    const shown = books.filter((b) => !query.trim() || b.name.toLowerCase().includes(query.trim().toLowerCase()));
+
     return (
         <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -69,6 +73,34 @@ export function BooksView() {
                 </div>
             </div>
 
+            {books.length > 1 && (
+                <div className="flex flex-wrap items-center gap-3">
+                    <div className="relative flex-1 min-w-[220px] max-w-md">
+                        <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                        <input
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
+                            placeholder="Search books…"
+                            aria-label="Search books"
+                            className="w-full bg-card border border-white/5 rounded-xl pl-10 pr-9 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50"
+                        />
+                        {query && (
+                            <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-muted-foreground hover:text-foreground">
+                                <X size={14} />
+                            </button>
+                        )}
+                    </div>
+                    <span className="text-xs text-muted-foreground font-mono">{query.trim() ? `${shown.length} of ${books.length} books` : `${books.length} books`}</span>
+                </div>
+            )}
+
+            {books.length > 0 && shown.length === 0 && (
+                <div className="h-32 flex items-center justify-center border border-dashed border-white/10 rounded-2xl bg-card/50">
+                    <p className="text-muted-foreground text-sm">{`No book matches "${query.trim()}".`}</p>
+                </div>
+            )}
+
             {books.length === 0 ? (
                 <div className="h-56 flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-2xl bg-card/50 text-center px-6">
                     <BookOpen className="w-10 h-10 text-muted-foreground/30 mb-3" />
@@ -77,7 +109,7 @@ export function BooksView() {
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                    {books.map((b) => {
+                    {shown.map((b) => {
                         const i = info[b.path];
                         const top = i && i.ok ? i.moves.slice(0, 4) : [];
                         return (
