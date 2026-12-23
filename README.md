@@ -130,7 +130,7 @@ You may also find the Coliseum folder in your AppData.
 - **AppImage:** download `Coliseum-<version>-x86_64.AppImage`, make it executable (`chmod +x Coliseum-*.AppImage`) and run it.
 - **Debian / Ubuntu:** install `coliseum_<version>_amd64.deb` with `sudo apt install ./coliseum_*_amd64.deb`.
 
-AggroChess 5.0, Stockfish 19 and Fairy-Stockfish (which plays every variant) come with Coliseum on both systems. On Linux, the engines and books you add are kept in `~/.config/coliseum`. Linux engines are regular executable programs (no `.exe`).
+AggroChess 5.1, AggroChess Variants (crazyhouse, atomic, antichess, horde, king of the hill, three-check and racing kings), Stockfish 19 and Fairy-Stockfish (which plays every variant) come with Coliseum on both systems. On Linux, the engines and books you add are kept in `~/.config/coliseum`. Linux engines are regular executable programs (no `.exe`).
 
 Coliseum checks for updates by itself. When a new version is out it downloads in the background, and you can install it with one click when it's ready.
 

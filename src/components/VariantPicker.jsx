@@ -2,6 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Shapes, AlertTriangle, Loader2 } from 'lucide-react';
 import { VARIANTS, variantInfo } from '../rules/variants';
 
+// Practically every engine plays standard chess, so for that only the ones that say "variant" in
+// their name are asked (AggroChess Variants does not play it).
+const mustAsk = (path, variant) => variant !== 'chess' || /variant/i.test(String(path).split(/[\\/]/).slice(-2).join('/'));
+
 // Which variants the given engines play: { [path]: ['chess', 'chess960', ...] }. Engines are only
 // asked when a variant other than standard chess is chosen (asking means starting each engine
 // once; the answer is remembered per engine build).
@@ -10,8 +14,8 @@ export function useEngineVariants(paths, variant) {
     const [loading, setLoading] = useState(false);
     const key = useMemo(() => [...new Set((paths || []).filter((p) => p && p !== 'manual'))].sort().join('\n'), [paths]);
     useEffect(() => {
-        if (variant === 'chess' || !key || !window.electronAPI || !window.electronAPI.engineVariants) return undefined;
-        const want = key.split('\n').filter((p) => !support[p]);
+        if (!key || !window.electronAPI || !window.electronAPI.engineVariants) return undefined;
+        const want = key.split('\n').filter((p) => mustAsk(p, variant) && !support[p]);
         if (!want.length) return undefined;
         let alive = true;
         setLoading(true);
@@ -29,7 +33,6 @@ export function useEngineVariants(paths, variant) {
 
 // the engines (from [{ name, path }]) known not to play the variant
 export function cannotPlay(engines, support, variant) {
-    if (variant === 'chess') return [];
     const seen = new Set(); // the same engine on both sides of a Quick Match is named once
     return (engines || []).filter((e) => {
         if (!e || !e.path || e.path === 'manual' || seen.has(e.path)) return false;
@@ -70,7 +73,6 @@ export function VariantPicker({ value, onChange, compact = false }) {
 
 /** Says which chosen engines can't play the chosen variant (nothing when all can). */
 export function VariantSupportNote({ engines, support, loading, variant }) {
-    if (variant === 'chess') return null;
     const bad = cannotPlay(engines, support, variant);
     const name = variantInfo(variant).name;
     if (!bad.length) {
@@ -87,9 +89,9 @@ export function VariantSupportNote({ engines, support, loading, variant }) {
             <div className="min-w-0">
                 <div className="font-semibold">{bad.length === 1 ? `${bad[0].name} does not play ${name}.` : `${bad.length} engines do not play ${name}:`}</div>
                 {bad.length > 1 && <div className="text-xs mt-0.5 break-words">{bad.map((e) => e.name).join(', ')}</div>}
-                <div className="text-xs text-amber-200/70 mt-1">
+                {variant !== 'chess' && <div className="text-xs text-amber-200/70 mt-1">
                     An engine has to list the variant itself (a UCI engine under "UCI_Variant", or "UCI_Chess960" for Chess960). Fairy-Stockfish plays all of them.
-                </div>
+                </div>}
             </div>
         </div>
     );

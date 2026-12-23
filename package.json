@@ -1,6 +1,6 @@
 {
   "name": "coliseum",
-  "version": "5.0.1",
+  "version": "5.0.2",
   "description": "Chess engine tournaments, testing and training, for standard chess, Chess960 and variants",
   "main": "electron/main.js",
   "scripts": {

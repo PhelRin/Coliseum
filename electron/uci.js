@@ -246,7 +246,7 @@ class UciEngine extends EventEmitter {
         const support = this.variantSupport();
         const names = Object.keys(support).filter((k) => k !== 'chess').map((k) => variantInfo(k).name);
         if (!support[v.id]) {
-            const can = names.length ? `It lists: Standard chess, ${names.join(', ')}.` : 'It only plays standard chess.';
+            const can = names.length ? `It lists: ${support.chess ? 'Standard chess, ' : ''}${names.join(', ')}.` : 'It only plays standard chess.';
             return v.chess960
                 ? `${this.name} does not play Chess960 (it has no "UCI_Chess960" option). ${can}`
                 : `${this.name} does not play ${v.name} (not in its "UCI_Variant" list). ${can}`;
