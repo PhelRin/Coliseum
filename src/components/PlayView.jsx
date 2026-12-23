@@ -44,7 +44,8 @@ export function PlayView({ onReviewGame }) {
     useEffect(() => {
         if (!window.electronAPI) return;
         window.electronAPI.scanEngines().then((found) => {
-            const list = found || [];
+            // AggroChess Variants doesn't play standard chess, which is what this screen plays
+            const list = (found || []).filter((e) => !/aggro.*variants/i.test(e.name || ''));
             setEngines(list);
             setEngine(pickDefaultEngine(list));
         });

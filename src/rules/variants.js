@@ -513,6 +513,8 @@ export function uciVariantSupport(options) {
     if (find('uci_chess960')) out.chess960 = true;
     const combo = find('uci_variant');
     const vars = combo ? (combo.vars || combo.var || []).map((x) => String(x).toLowerCase()) : [];
+    // an engine for variants only (AggroChess Variants) lists its games and leaves chess out
+    if (vars.length && !vars.some((x) => ['chess', 'standard', 'normal', 'orthodox'].includes(x))) delete out.chess;
     for (const v of VARIANTS) {
         if (v.id === 'chess' || v.id === 'chess960') continue;
         const name = v.uci.find((n) => vars.includes(n));
