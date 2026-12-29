@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { onEnginesUpdated, sameEngine } from '../engineList';
 import { Chess } from 'chess.js';
 import { EvalBar } from './EvalBar';
 import { ChessBoard } from './ChessBoard';
@@ -104,6 +105,11 @@ export function GameAnalysis({ initialPgn, autoAnalyze = false }) {
         }
         return () => stopAnalysis();
     }, []);
+
+    useEffect(() => onEnginesUpdated((list) => {
+        setEngines(list);
+        setSelectedEngine(sameEngine(list));
+    }), []);
 
     // Game Review IPC Listeners
     useEffect(() => {

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { onEnginesUpdated } from './engineList';
 import { BookOpen, Settings, Play, Sword, Trophy, FolderOpen, CircuitBoard, Activity, TrendingUp, Twitch, History, Heart, Volume2, VolumeX, RotateCcw, Zap, Grid, Flame, Link2, Unlink, AlertTriangle, Copy, X, Search } from 'lucide-react';
 import { MatchSetup } from './components/MatchSetup';
 import { Arena } from './components/Arena';
@@ -611,7 +612,11 @@ function EnginesView() {
     useEffect(() => {
         fetchEngines();
         window.addEventListener('refresh-engines', fetchEngines);
-        return () => window.removeEventListener('refresh-engines', fetchEngines);
+        const off = onEnginesUpdated(fetchEngines);
+        return () => {
+            window.removeEventListener('refresh-engines', fetchEngines);
+            off();
+        };
     }, []);
 
     const openEngineFolder = () => {
@@ -666,10 +671,10 @@ function EnginesView() {
     const ratingOf = (e) => (careerStats[e.path] && Number.isFinite(careerStats[e.path].rating) ? careerStats[e.path].rating : 1500);
     const gamesOf = (e) => {
         const s = careerStats[e.path];
-        return s ? (s.wins || 0) + (s.draws || 0) + (s.losses || 0) : 0;
+        return (s && s.stats && s.stats.gameCount) || 0;
     };
     const shown = engines
-        .filter((e) => !q || String(e.name).toLowerCase().includes(q))
+        .filter((e) => !q || `${e.name} ${String(e.path).split(/[\\/]/).pop()}`.toLowerCase().includes(q))
         .sort((a, b) => (sortBy === 'rating' ? ratingOf(b) - ratingOf(a) : sortBy === 'games' ? gamesOf(b) - gamesOf(a) : 0));
 
     return (

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { onEnginesUpdated } from '../engineList';
 import { Trophy, Users, GitMerge, Clock, Play, Settings, X, Check, FolderOpen, Search, Trash2, Swords, Repeat, Star, BookOpen, Cpu, Info, Crown, FlaskConical, Gavel, AlertCircle } from 'lucide-react';
 import { VariantPicker, VariantSupportNote, useEngineVariants, cannotPlay } from './VariantPicker';
 import { variantInfo } from '../rules/variants';
@@ -129,13 +130,18 @@ export function TournamentSetup({ onStart }) {
         loadPresets();
     }, []);
 
-    const engineName = (e) => (careerStats[e.path] && careerStats[e.path].name) || e.name.replace(/\.exe$/i, '');
+    const engineName = (e) => e.name;
     const ratingOf = (path) => (careerStats[path] && typeof careerStats[path].rating === 'number' ? careerStats[path].rating : 1500);
     const selectedEngines = engines.filter((e) => selected.includes(e.path));
     const filtered = engines.filter((e) => {
         const q = search.toLowerCase();
         return !q || engineName(e).toLowerCase().includes(q) || e.path.toLowerCase().includes(q);
     });
+
+    useEffect(() => onEnginesUpdated((list) => {
+        setEngines(list);
+        window.electronAPI.getStore('engineCareerStats').then((s) => setCareerStats(s || {}));
+    }), []);
 
     // keep the main engine valid
     useEffect(() => {

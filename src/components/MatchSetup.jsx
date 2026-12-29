@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { onEnginesUpdated, sameEngine } from '../engineList';
 import { Sword, Clock, Settings, Cpu, Bot, Play, Shield, X, ExternalLink, Download, FolderOpen, Save, Bookmark, Trash2 } from 'lucide-react';
 import { PromptModal } from './PromptModal';
 import { VariantPicker, VariantSupportNote, useEngineVariants, cannotPlay } from './VariantPicker';
@@ -68,6 +69,12 @@ export function MatchSetup({ onStart }) {
         }
     }, []);
 
+    useEffect(() => onEnginesUpdated((list) => {
+        setEngines([{ name: 'Human Player', path: 'manual' }, ...list]);
+        setWhiteEngine(sameEngine(list));
+        setBlackEngine(sameEngine(list));
+    }), []);
+
     const handleSavePreset = () => {
         setShowPrompt(true);
     };
@@ -106,8 +113,9 @@ export function MatchSetup({ onStart }) {
         if (!presetName) return;
         const preset = presets.find(p => p.name === presetName);
         if (preset && preset.data) {
-            setWhiteEngine(preset.data.whiteEngine);
-            setBlackEngine(preset.data.blackEngine);
+            // saved with the name the engine had then: show the one it has now
+            setWhiteEngine(sameEngine(engines)(preset.data.whiteEngine));
+            setBlackEngine(sameEngine(engines)(preset.data.blackEngine));
             setLinkTimeControls(preset.data.linkTimeControls !== undefined ? preset.data.linkTimeControls : true);
             setWhiteTimeControl(preset.data.whiteTimeControl || preset.data.timeControl);
             setBlackTimeControl(preset.data.blackTimeControl || preset.data.timeControl);
@@ -503,14 +511,14 @@ function EngineCard({ label, selected, engines, onSelect, color, icon, installed
             <div className="pl-4">
                 <select
                     className="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-3 appearance-none cursor-pointer hover:bg-black/50 transition-colors text-foreground focus:border-primary focus:outline-none"
-                    value={selected?.name || ''}
+                    value={selected?.path || ''}
                     onChange={(e) => {
-                        onSelect(engines.find(eng => eng.name === e.target.value));
+                        onSelect(engines.find(eng => eng.path === e.target.value));
                         e.target.blur();
                     }}
                 >
                     {engines.map(eng => (
-                        <option key={eng.name} value={eng.name} className="bg-card text-foreground">
+                        <option key={eng.path} value={eng.path} className="bg-card text-foreground">
                             {eng.name}
                         </option>
                     ))}
