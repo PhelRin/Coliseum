@@ -293,9 +293,9 @@ function App() {
                         isSidebarCollapsed={isSidebarCollapsed}
                     />
 
-                    {/* Support the Dev: StreamElements tip page */}
+                    {/* Support the Dev: PayPal page */}
                     <button
-                        onClick={() => window.electronAPI && window.electronAPI.send('open-external', 'https://streamelements.com/phelrin/tip')}
+                        onClick={() => window.electronAPI && window.electronAPI.send('open-external', 'https://www.paypal.com/ncp/payment/LR84DGFV9S8N6')}
                         title={isSidebarCollapsed ? "Support the Dev" : undefined}
                         className={`
                             w-full flex items-center gap-4 py-2.5 rounded-xl transition-all duration-300 group

@@ -24,7 +24,8 @@ const START_FEN = new Chess().fen();
 const displayName = (e) => (e?.name || '').replace(/\.exe$/i, '');
 
 function pickDefaultEngine(engines) {
-    const aggro = engines.filter((e) => /aggro/i.test(e.name || '') || /aggro/i.test(e.path || ''));
+    // Engine Killer is made to beat engines, not to be fun against people: it has to be picked
+    const aggro = engines.filter((e) => /aggro/i.test(`${e.name} ${e.path}`) && !/killer/i.test(`${e.name} ${e.path}`));
     // several versions installed: take the newest by name ("AggroChess 3.5" over "3.4")
     aggro.sort((a, b) => (b.name || '').localeCompare(a.name || '', undefined, { numeric: true }));
     return aggro[0] || engines[0] || null;
@@ -110,7 +111,7 @@ export function PlayView({ onReviewGame }) {
         );
     }
 
-    const isAggro = engine && /aggro/i.test(`${engine.name} ${engine.path}`);
+    const isAggro = engine && /aggro/i.test(`${engine.name} ${engine.path}`) && !/killer/i.test(`${engine.name} ${engine.path}`);
 
     return (
         <div className="h-full flex flex-col lg:flex-row gap-6 items-stretch lg:items-start justify-center">
