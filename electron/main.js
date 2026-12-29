@@ -22,6 +22,7 @@ const { fetchOnlineGames } = require('./online-games');
 const { LinkedEngines, setLaunchResolver, samePath } = require('./linked-engines');
 const engineProtocols = require('./engine-protocol');
 const engineVariants = require('./engine-variants');
+const engineNames = require('./engine-names');
 const rules = require('./rules.cjs');
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
@@ -168,6 +169,7 @@ const createWindow = () => {
     configManager = new ConfigManager(app.getPath('userData'));
     engineProtocols.init(app.getPath('userData'));
     engineVariants.init(app.getPath('userData'));
+    engineNames.init(app.getPath('userData'));
 
     // Every arbiter (Quick Match, and each game slot of a tournament or an Elo estimation run)
     // records its finished games in the engines' career stats.
@@ -214,6 +216,7 @@ const createWindow = () => {
     setLaunchResolver((p) => linkedEngines.snapshot(p), linkedEngines);
 
     let store;
+    let onStoreReady = null;
     let tournamentArchive = null;
     import('electron-store').then((module) => {
         const Store = module.default;
@@ -222,6 +225,7 @@ const createWindow = () => {
         linkedEngines.store = store;
         linkedEngines.upgrade(); // engines linked before 4.0.4 (see linked-engines.js)
         tournamentArchive = new TournamentArchive(store, path.join(app.getPath('userData'), 'tournaments'));
+        career.realName = engineNames.nameOf;
         career.setStore(store);
         engineLogos.init(store, app.getPath('userData'));
         // fill in error bars / migrate ratings from older versions
@@ -230,6 +234,7 @@ const createWindow = () => {
         } catch (e) {
             console.error('[Career] recompute failed:', e);
         }
+        if (onStoreReady) onStoreReady();
     }).catch(console.error);
 
     // Keep every finished or stopped tournament for the Tactics Trainer
@@ -265,7 +270,7 @@ const createWindow = () => {
 
     // Helper for recursive scan with depth limit to prevent UI lags
     const scanDir = (dir, fileList = [], depth = 0) => {
-        if (depth > 2) return fileList;
+        if (depth > 3) return fileList;
         const files = fs.readdirSync(dir);
         files.forEach(file => {
             const filePath = path.join(dir, file);
@@ -288,7 +293,7 @@ const createWindow = () => {
 
     const byName = (a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true, sensitivity: 'base' });
 
-    ipcMain.handle('scan-engines', async () => {
+    const findEngines = () => {
         let found = [];
         for (const dir of dirsFor('engines')) {
             try {
@@ -303,7 +308,35 @@ const createWindow = () => {
             found.push({ name: e.name, path: e.path, linked: true, copy: e.copy });
         }
         // A to Z by name in every list and picker ("Stockfish 9" before "Stockfish 17")
-        return found.sort(byName);
+        return engineNames.label(found).sort(byName);
+    };
+
+    // Engines are shown under the name they give themselves. New and changed files are asked in
+    // the background, one at a time, and the lists on screen are updated as the answers come in.
+    let namingEngines = false;
+    const nameEngines = async () => {
+        if (namingEngines) return;
+        if (arbiter.gameActive || tournamentManager.active || eloManager.active) return; // leave the CPU to the games
+        namingEngines = true;
+        try {
+            for (const { path: p } of findEngines()) {
+                if (!engineNames.unknown(p)) continue;
+                const answer = await engineNames.ask(p, configManager);
+                if (!answer) continue;
+                if (answer.name) career.syncName(p, answer.name, answer.previous, linkedEngines.isLinked(p));
+                if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('engines-updated', findEngines());
+            }
+        } catch (e) {
+            console.error('[Names]', e);
+        } finally {
+            namingEngines = false;
+        }
+    };
+    onStoreReady = nameEngines;
+
+    ipcMain.handle('scan-engines', async () => {
+        if (store) nameEngines();
+        return findEngines();
     });
 
     // ---- Linked engines

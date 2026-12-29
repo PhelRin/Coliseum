@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { onEnginesUpdated } from '../engineList';
 import { Twitch, MessageSquare, Trophy, Activity, Zap } from 'lucide-react';
 import tmi from 'tmi.js';
 import { Arena } from './Arena';
@@ -102,6 +103,7 @@ export function TwitchDashboard() {
                 setScanning(false);
             });
         }
+        return onEnginesUpdated(setEngines);
     }, []);
 
     const connectTwitch = async (channel) => {

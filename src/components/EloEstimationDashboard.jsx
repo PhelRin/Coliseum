@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { onEnginesUpdated } from '../engineList';
 import { Activity, Play, Square, Check, Search, BookOpen, Cpu, Gauge, Anchor, ArrowLeft, Clock, ScrollText, Info } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { LiveGameCard } from './live/LiveGameCard';
@@ -101,7 +102,13 @@ export function EloEstimationDashboard() {
 
     useEffect(() => saveSetup({ selected, speed, concurrency, book, adjudicate }), [selected, speed, concurrency, book, adjudicate]);
 
-    const nameOf = (e) => (career[e.path] && career[e.path].name) || e.name.replace(/\.exe$/i, '');
+    useEffect(() => onEnginesUpdated((list) => {
+        setEngines(list);
+        reloadCareer();
+        window.electronAPI.getStore('ratingAnchor').then((a) => setAnchor(a || null));
+    }), []);
+
+    const nameOf = (e) => e.name;
     const filtered = engines.filter((e) => !search || nameOf(e).toLowerCase().includes(search.toLowerCase()));
     const validSelected = selected.filter((p) => engines.some((e) => e.path === p));
     const toggle = (p) => setSelected((s) => (s.includes(p) ? s.filter((x) => x !== p) : [...s, p]));
@@ -257,6 +264,8 @@ export function EloEstimationDashboard() {
                             <select value={anchorPath} onChange={(e) => setAnchorPath(e.target.value)} className="min-w-0 bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm outline-none focus:border-primary">
                                 <option value="">No anchor</option>
                                 {engines.map((e) => <option key={e.path} value={e.path}>{nameOf(e)}</option>)}
+                                {/* an anchor stays with the version it was set for, also after an update */}
+                                {anchor && !engines.some((e) => e.path === anchor.path) && career[anchor.path] && <option value={anchor.path}>{career[anchor.path].name}</option>}
                             </select>
                             <input type="number" value={anchorRating} onChange={(e) => setAnchorRating(e.target.value)} disabled={!anchorPath} className="bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-sm font-mono outline-none focus:border-primary disabled:opacity-40" />
                         </div>

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { onEnginesUpdated, sameEngine } from '../engineList';
 import { Chess } from 'chess.js';
 import { Play, Shuffle, ChevronDown, Flame, AlertCircle } from 'lucide-react';
 import { ChessBoard } from './ChessBoard';
@@ -31,6 +32,9 @@ function pickDefaultEngine(engines) {
     return aggro[0] || engines[0] || null;
 }
 
+// AggroChess Variants doesn't play standard chess, which is what this screen plays
+const playable = (found) => (found || []).filter((e) => !/aggro.*variants/i.test(`${e.name || ''} ${String(e.path).split(/[\\/]/).pop()}`));
+
 export function PlayView({ onReviewGame }) {
     const [engines, setEngines] = useState([]);
     const [engine, setEngine] = useState(null);
@@ -45,8 +49,7 @@ export function PlayView({ onReviewGame }) {
     useEffect(() => {
         if (!window.electronAPI) return;
         window.electronAPI.scanEngines().then((found) => {
-            // AggroChess Variants doesn't play standard chess, which is what this screen plays
-            const list = (found || []).filter((e) => !/aggro.*variants/i.test(e.name || ''));
+            const list = playable(found);
             setEngines(list);
             setEngine(pickDefaultEngine(list));
         });
@@ -54,6 +57,12 @@ export function PlayView({ onReviewGame }) {
             if (st && st.active) setBusy('A tournament is running. Stop it first to play a game.');
         }).catch(() => {});
     }, []);
+
+    useEffect(() => onEnginesUpdated((found) => {
+        const list = playable(found);
+        setEngines(list);
+        setEngine(sameEngine(list));
+    }), []);
 
     // stop the game if the user leaves the tab mid-game
     useEffect(() => () => {

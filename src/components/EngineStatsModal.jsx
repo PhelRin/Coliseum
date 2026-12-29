@@ -13,6 +13,7 @@ export function getRatingTier(rating) {
 export function EngineStatsModal({ engine, onClose }) {
     const [careerStats, setCareerStats] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [earlier, setEarlier] = useState([]); // earlier versions that were at this path
 
     const loadStats = async () => {
         if (!engine) return;
@@ -21,6 +22,7 @@ export function EngineStatsModal({ engine, onClose }) {
             try {
                 const allStats = await window.electronAPI.getStore('engineCareerStats') || {};
                 const stats = allStats[engine.path];
+                setEarlier(Object.values(allStats).filter((e) => e && e.archivedFrom === engine.path).sort((a, b) => (b.archivedAt || 0) - (a.archivedAt || 0)));
                 if (stats) {
                     setCareerStats(stats);
                 } else {
@@ -308,6 +310,24 @@ export function EngineStatsModal({ engine, onClose }) {
                                     )}
                                 </div>
                             </div>
+
+                            {earlier.length > 0 && (
+                                <div className="space-y-3">
+                                    <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Earlier versions</h4>
+                                    <div className="border border-white/5 rounded-xl overflow-hidden bg-black/20 divide-y divide-white/5">
+                                        {earlier.map((e) => (
+                                            <div key={e.path} className="flex justify-between items-center gap-3 p-3 text-xs font-mono">
+                                                <span className="text-foreground font-semibold truncate">{e.name}</span>
+                                                <span className="flex items-center gap-3 shrink-0">
+                                                    <span className="text-muted-foreground"><span className="text-primary">{e.stats.wins}W</span> / <span className="text-yellow-500">{e.stats.draws}D</span> / <span className="text-red-500">{e.stats.losses}L</span></span>
+                                                    <span className="font-bold text-foreground bg-white/5 px-2 py-0.5 rounded border border-white/10">{e.rating} ELO</span>
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">A new version starts with a fresh rating. These results stay with the version that played them.</p>
+                                </div>
+                            )}
 
                             {/* Danger Zone */}
                             <div className="border border-red-500/20 bg-red-500/5 rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">

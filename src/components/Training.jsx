@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { onEnginesUpdated, sameEngine } from '../engineList';
 import { Chess } from 'chess.js';
 import { ChessBoard } from './ChessBoard';
 import { EvalBar } from './EvalBar';
@@ -100,6 +101,11 @@ export default function Training({ onAnalyzePosition }) {
             });
         }
     }, []);
+
+    useEffect(() => onEnginesUpdated((list) => {
+        setEngines(list);
+        setSelectedEngine(sameEngine(list));
+    }), []);
 
     // Hook up scan progress listeners
     useEffect(() => {

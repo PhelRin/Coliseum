@@ -84,7 +84,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         }
     },
     on: (channel, func) => {
-        let validChannels = ['board-update', 'engine-info', 'match-ended', 'match-log', 'match-started', 'match-error', 'tournament-update', 'tournament-finished', 'tournament-warning', 'tournament-match-start', 'elo-update', 'analysis-update', 'analysis-error', 'puzzle-gen-progress', 'puzzle-gen-detected', 'puzzle-gen-finished', 'puzzle-gen-error', 'game-review-progress', 'game-review-finished', 'game-review-error', 'update-available', 'update-download-progress', 'update-downloaded', 'update-error', 'tournament-game', 'elo-game', 'eas-progress'];
+        let validChannels = ['board-update', 'engine-info', 'match-ended', 'match-log', 'match-started', 'match-error', 'tournament-update', 'tournament-finished', 'tournament-warning', 'tournament-match-start', 'elo-update', 'analysis-update', 'analysis-error', 'puzzle-gen-progress', 'puzzle-gen-detected', 'puzzle-gen-finished', 'puzzle-gen-error', 'game-review-progress', 'game-review-finished', 'game-review-error', 'update-available', 'update-download-progress', 'update-downloaded', 'update-error', 'tournament-game', 'elo-game', 'eas-progress', 'engines-updated'];
         if (validChannels.includes(channel)) {
             // Strip event as it includes sender
             const subscription = (event, ...args) => func(...args);

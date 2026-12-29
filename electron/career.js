@@ -6,6 +6,7 @@
 // Games involving a human player are not rated.
 
 const { computeRatings } = require('./ratings');
+const { tidy, stem } = require('./engine-names');
 
 const MAX_RESULTS = 20000; // keep the store small; very old games drop off first
 const MAX_HISTORY = 100;
@@ -21,9 +22,22 @@ function emptyStats() {
     };
 }
 
+const sameName = (a, b) => tidy(a).toLowerCase() === tidy(b).toLowerCase();
+
+// "Reckless 0.7.0" and "Reckless 0.9.0": both names carry a version, and not the same one
+function versionsDiffer(a, b) {
+    const version = (n) => (String(n).match(/\d+(?:\.\d+)*/g) || []).join(' ');
+    const [x, y] = [version(a), version(b)];
+    return !!x && !!y && x !== y;
+}
+
+// where the record of an earlier version is kept, once a newer one has taken its file's place
+const archiveKey = (path, name) => `${path}::${tidy(name).toLowerCase()}`;
+
 class Career {
     constructor() {
         this.store = null;
+        this.realName = () => null; // path -> what the engine calls itself (set by main)
     }
 
     setStore(store) {
@@ -64,7 +78,7 @@ class Career {
         const bases = { ...this.getBaseRatings() };
         const r = rating === null || rating === undefined || rating === '' ? NaN : Number(rating);
         if (Number.isFinite(r)) {
-            bases[path] = { rating: Math.max(MIN_BASE, Math.min(MAX_BASE, Math.round(r))), name: name || (all[path] && all[path].name) || path };
+            bases[path] = { rating: Math.max(MIN_BASE, Math.min(MAX_BASE, Math.round(r))), name: this.realName(path) || name || (all[path] && all[path].name) || path };
         } else {
             delete bases[path];
             if (all[path]) all[path].baseRating = 1500;
@@ -114,8 +128,10 @@ class Career {
             if (!['white', 'black', 'draw'].includes(data.winner)) return null;
 
             const all = this.store.get('engineCareerStats') || {};
-            const w = this.ensureEngine(all, wPath, data.white.name);
-            const b = this.ensureEngine(all, bPath, data.black.name);
+            // the engine's own name first; "White" / "Black" stand in for engines without one
+            const nameFor = ({ path: p, name }) => this.realName(p) || (/^(White|Black)$/.test(name || '') ? stem(p) : name);
+            const w = this.ensureEngine(all, wPath, nameFor(data.white));
+            const b = this.ensureEngine(all, bPath, nameFor(data.black));
 
             const sW = data.winner === 'white' ? 1 : data.winner === 'black' ? 0 : 0.5;
             const moves = Math.ceil((data.plies || 0) / 2);
@@ -215,6 +231,56 @@ class Career {
             const moved = { ...bases, [newPath]: bases[oldPath] };
             delete moved[oldPath];
             this.store.set('engineBaseRatings', moved);
+        }
+        this.recompute();
+    }
+
+    /**
+     * The engine file at this path calls itself `name`. If that is another version than the one
+     * the record was made with, the record is put away under the old name and the new version
+     * starts fresh (putting an old version back brings its record back). `previous` is the name
+     * the file had before, when it is known. With `keep` (linked engines, which are often builds
+     * of an engine being worked on) the record always stays and only the name changes.
+     */
+    syncName(path, name, previous, keep) {
+        if (!this.store || !path || !name) return;
+        const all = this.store.get('engineCareerStats') || {};
+        const e = all[path];
+        const old = e ? e.name : previous;
+        const played = !!(e && e.stats && e.stats.gameCount > 0);
+        const isNew = previous ? !sameName(previous, name) : !!e && !sameName(old, stem(path)) && versionsDiffer(old, name);
+        if (isNew && !keep) {
+            const base = this.getBaseRatings()[path];
+            if (played) {
+                const oldName = previous || old;
+                const key = archiveKey(path, oldName);
+                this.renameEngine(path, key);
+                const now = this.store.get('engineCareerStats') || {};
+                if (now[key]) {
+                    now[key] = { ...now[key], name: tidy(oldName), archivedFrom: path, archivedAt: Date.now() };
+                    this.store.set('engineCareerStats', now);
+                }
+            }
+            const back = archiveKey(path, name);
+            const now = this.store.get('engineCareerStats') || {};
+            if (now[back]) {
+                if (now[path]) { // nothing played yet: only a starting rating
+                    delete now[path];
+                    this.store.set('engineCareerStats', now);
+                }
+                this.renameEngine(back, path);
+                const list = this.store.get('engineCareerStats') || {};
+                delete list[path].archivedFrom;
+                delete list[path].archivedAt;
+                this.store.set('engineCareerStats', list);
+            }
+            // a starting rating set by hand is a setting of the engine: the new version has it too
+            if (base && !this.getBaseRatings()[path]) this.store.set('engineBaseRatings', { ...this.getBaseRatings(), [path]: { ...base, name } });
+        }
+        const list = this.store.get('engineCareerStats') || {};
+        if (list[path] && list[path].name !== name) {
+            list[path].name = name;
+            this.store.set('engineCareerStats', list);
         }
         this.recompute();
     }
