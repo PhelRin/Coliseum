@@ -214,7 +214,7 @@ class EloManager {
         const all = (this.store && this.store.get('engineCareerStats')) || {};
         const leaderboard = this.engines
             .map((e) => ({
-                name: (all[e.path] && all[e.path].name) || e.name,
+                name: e.name || (all[e.path] && all[e.path].name),
                 path: e.path,
                 rating: r[e.path].rating,
                 error: r[e.path].error,

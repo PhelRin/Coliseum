@@ -47,6 +47,12 @@ export function setEngineLogo(path, url) {
     changed();
 }
 
+/** Look again for the logos already asked for (images may have been added to the logos folder). */
+export function refreshLogos() {
+    urls.forEach((_, p) => pending.add(p));
+    if (pending.size && !timer) timer = setTimeout(flush, 30);
+}
+
 /** The logo of an engine (a data URL), or null. */
 export function useEngineLogo(path) {
     useSyncExternalStore(subscribe, () => version);

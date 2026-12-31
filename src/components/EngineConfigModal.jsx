@@ -1,6 +1,6 @@
 import { VARIANTS, uciVariantSupport, xboardVariantSupport } from '../rules/variants';
 import React, { useState, useEffect } from 'react';
-import { Settings, X, Save, RotateCcw, Gauge, Image as ImageIcon } from 'lucide-react';
+import { Settings, X, Save, RotateCcw, Gauge, Image as ImageIcon, Tag } from 'lucide-react';
 import { setEngineLogo } from './EngineLogo';
 import { defaultValue, startValue, isChanged, changedValues } from '../utils/engineOptionValues';
 
@@ -16,7 +16,10 @@ export function EngineConfigModal({ engine, onClose }) {
     // starting Elo set by hand: '' = the usual 1500
     const [baseElo, setBaseElo] = useState('');
     const [savedBaseElo, setSavedBaseElo] = useState('');
-    // logo: { url, source: 'manual' | 'auto' | null, autoAvailable }
+    // the user's own name for the engine: '' = the one the engine gives itself
+    const [alias, setAlias] = useState('');
+    const [savedAlias, setSavedAlias] = useState('');
+    // logo: { url, source: 'manual' | 'folder' | 'auto' | null, autoAvailable }
     const [logo, setLogo] = useState(null);
     const [logoError, setLogoError] = useState(null);
 
@@ -58,7 +61,11 @@ export function EngineConfigModal({ engine, onClose }) {
     // asked on its own, so the switch is there even for an engine that doesn't start
     useEffect(() => {
         if (!window.electronAPI || !engine) return;
-        window.electronAPI.invoke('get-engine-info', engine.path).then((info) => setLink(info || null)).catch(() => setLink(null));
+        window.electronAPI.invoke('get-engine-info', engine.path).then((info) => {
+            setLink(info || null);
+            setAlias((info && info.alias) || '');
+            setSavedAlias((info && info.alias) || '');
+        }).catch(() => setLink(null));
     }, [engine]);
 
     useEffect(() => {
@@ -115,6 +122,7 @@ export function EngineConfigModal({ engine, onClose }) {
     const handleSave = async () => {
         if (window.electronAPI) {
             if (options.length > 0) await window.electronAPI.saveEngineOptions(engine.path, changedValues(options, values), options);
+            if (alias.trim() !== savedAlias) await window.electronAPI.invoke('set-engine-name', { path: engine.path, name: alias });
             if (baseElo.trim() !== savedBaseElo) {
                 const n = parseInt(baseElo, 10);
                 await window.electronAPI.invoke('career-set-base-rating', { path: engine.path, name: engine.name, rating: Number.isFinite(n) ? n : null });
@@ -144,6 +152,26 @@ export function EngineConfigModal({ engine, onClose }) {
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-xl p-3">
+                        <div className="min-w-0 flex-1">
+                            <div className="text-sm font-medium text-foreground flex items-center gap-2">
+                                <Tag size={14} className="text-primary" />
+                                Display name
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                                Used everywhere in Coliseum and in the PGNs it writes. Empty: the name the engine gives itself.
+                            </div>
+                        </div>
+                        <input
+                            type="text"
+                            maxLength={80}
+                            value={alias}
+                            placeholder={(link && link.reported) || String(engine.path).split(/[\\/]/).pop().replace(/\.exe$/i, '')}
+                            aria-label="Display name"
+                            onChange={(e) => setAlias(e.target.value)}
+                            className="w-64 bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-primary outline-none"
+                        />
+                    </div>
                     <div className="flex flex-wrap items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-xl p-3">
                         <div className="min-w-0">
                             <div className="text-sm font-medium text-foreground">Protocol</div>
@@ -207,6 +235,7 @@ export function EngineConfigModal({ engine, onClose }) {
                             <div className="text-xs text-muted-foreground">
                                 {logo && logo.source === 'auto'
                                     ? 'Found next to the engine. Shown in the engine list, on the board and in tournaments.'
+                                    : logo && logo.source === 'folder' ? 'Found by name in the logos folder. Updates leave that folder alone.'
                                     : 'Shown in the engine list, on the board and in tournaments. PNG, JPG, BMP, GIF, WebP or SVG.'}
                             </div>
                             {logoError && <div className="text-xs text-red-400 mt-1">{logoError}</div>}
@@ -217,6 +246,9 @@ export function EngineConfigModal({ engine, onClose }) {
                                     <img src={logo.url} alt="" className="max-h-8 max-w-[120px] object-contain" />
                                 </div>
                             )}
+                            <button type="button" onClick={() => window.electronAPI.invoke('open-logos-folder')} title={'Put images here named after the engine ("Stockfish 19.png", or "Stockfish.png" for every version)'} className="px-3 py-2 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-white/5">
+                                Logos folder
+                            </button>
                             <button type="button" onClick={() => logoAction('engine-logo-pick')} className="px-3 py-2 rounded-lg text-xs font-semibold bg-white/5 hover:bg-white/10 border border-white/10">
                                 {logo && logo.url ? 'Change…' : 'Choose image…'}
                             </button>
@@ -225,9 +257,9 @@ export function EngineConfigModal({ engine, onClose }) {
                                     Remove
                                 </button>
                             )}
-                            {logo && logo.source !== 'auto' && logo.autoAvailable && (
+                            {logo && logo.source !== 'auto' && logo.source !== 'folder' && logo.autoAvailable && (
                                 <button type="button" onClick={() => logoAction('engine-logo-use-beside')} className="px-3 py-2 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-white/5">
-                                    Use the one next to the engine
+                                    Use the one found by itself
                                 </button>
                             )}
                         </div>

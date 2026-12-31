@@ -1,9 +1,10 @@
 // Engine logos.
 //
 // A logo is either chosen by hand in the engine's settings (Coliseum keeps its own copy, so the
-// logo survives the original file moving) or found next to the engine: many engines ship one,
-// Arena style, as "logo.jpg" or "<engine name>.bmp" beside the executable. The page gets them as
-// data URLs, scaled down to what the interface shows.
+// logo survives the original file moving), found by name in the engine-logos folder of the user
+// data ("Patricia 5.1.png", or "Patricia.png" for every version), or found next to the engine: many
+// engines ship one, Arena style, as "logo.jpg" or "<engine name>.bmp" beside the executable. The
+// page gets them as data URLs, scaled down to what the interface shows.
 
 const fs = require('fs');
 const path = require('path');
@@ -25,16 +26,74 @@ const MAX_FILE = 5 * 1024 * 1024; // a logo bigger than this is not a logo
 const MAX_HEIGHT = 128; // the interface never shows a logo taller than this (2x for sharp screens)
 const MAX_WIDTH = 384;
 
+// copies of logos chosen by hand are named "<hash>-<time>.<image>": not logos by name
+const OWN_COPY = /^[0-9a-f]{16}-[0-9a-z]+\.[a-z]+$/;
+const stemOf = (f) => String(f).split(/[\\/]/).pop().replace(/\.(exe|bat|cmd|sh|jar)$/i, '');
+// "Patricia 5.1", "patricia_5.1" and "Patricia-5.1" are the same name
+const plain = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
+// without a version: "Stockfish 19" -> "Stockfish"
+const family = (s) => String(s || '').replace(/[\s_-]*\bv?\d.*$/i, '').replace(/_v?\d.*$/i, '');
+
 class EngineLogos {
     constructor() {
         this.store = null;
         this.dir = null;
         this.cache = new Map(); // file -> { mtime, url }
+        this.namesOf = () => []; // path -> names the engine is known by
     }
 
-    init(store, userDataDir) {
+    init(store, userDataDir, namesOf) {
         this.store = store;
         this.dir = path.join(userDataDir, 'engine-logos');
+        if (namesOf) this.namesOf = namesOf;
+    }
+
+    /** The folder for logos by name (made when it isn't there yet). */
+    folder() {
+        fs.mkdirSync(this.dir, { recursive: true });
+        return this.dir;
+    }
+
+    /** The logos in the folder that go by a name: Map(plain name -> file). */
+    byName() {
+        const out = new Map();
+        try {
+            for (const f of fs.readdirSync(this.dir).sort()) {
+                const ext = path.extname(f).toLowerCase();
+                if (!IMAGE_EXTS.includes(ext) || OWN_COPY.test(f)) continue;
+                const k = plain(f.slice(0, f.length - ext.length));
+                if (k && !out.has(k)) out.set(k, path.join(this.dir, f));
+            }
+        } catch (e) { /* no folder yet */ }
+        return out;
+    }
+
+    /** The logo in the folder for this engine: by its full name first, then without the version. */
+    findNamed(enginePath, index = this.byName()) {
+        if (!index.size) return null;
+        const names = [...this.namesOf(enginePath), stemOf(enginePath)].filter(Boolean);
+        for (const n of [...names, ...names.map(family)]) {
+            const f = plain(n) && index.get(plain(n));
+            if (f) return f;
+        }
+        return null;
+    }
+
+    /**
+     * A logo someone put next to an engine that comes with Coliseum is copied to the folder,
+     * because an update replaces the engine's own folder. It gets the name without the version, so it
+     * fits the next one too.
+     */
+    keep(enginePath) {
+        try {
+            if ((this.settings()[enginePath] || {}).file) return false;
+            const beside = this.findBeside(enginePath);
+            if (!beside || this.findNamed(enginePath)) return false;
+            fs.copyFileSync(beside, path.join(this.folder(), (family(stemOf(enginePath)) || stemOf(enginePath)) + path.extname(beside).toLowerCase()));
+            return true;
+        } catch (e) {
+            return false;
+        }
     }
 
     settings() {
@@ -101,27 +160,34 @@ class EngineLogos {
         return null;
     }
 
-    /** What the engine's settings window shows: { url, source: 'manual'|'auto'|null, autoAvailable } */
-    info(enginePath) {
+    /** What the engine's settings window shows: { url, source: 'manual'|'folder'|'auto'|null, autoAvailable } */
+    info(enginePath, index) {
         const s = this.settings()[enginePath];
+        const named = this.dir ? this.findNamed(enginePath, index) : null;
         const beside = this.findBeside(enginePath);
+        const autoAvailable = !!(named || beside);
         if (s && s.file && this.dir) {
             const url = this.toDataUrl(path.join(this.dir, s.file));
-            if (url) return { url, source: 'manual', autoAvailable: !!beside };
+            if (url) return { url, source: 'manual', autoAvailable };
+        }
+        if (named && !(s && s.hidden)) {
+            const url = this.toDataUrl(named);
+            if (url) return { url, source: 'folder', autoAvailable };
         }
         if (beside && !(s && s.hidden)) {
             const url = this.toDataUrl(beside);
             if (url) return { url, source: 'auto', autoAvailable: true };
         }
-        return { url: null, source: null, autoAvailable: !!beside };
+        return { url: null, source: null, autoAvailable };
     }
 
     /** { path: url } for the engines asked about (engines without a logo are left out). */
     getMany(paths) {
         const out = {};
+        const index = this.dir ? this.byName() : undefined;
         (Array.isArray(paths) ? paths : []).forEach((p) => {
             if (typeof p !== 'string' || !p) return;
-            const i = this.info(p);
+            const i = this.info(p, index);
             if (i.url) out[p] = i.url;
         });
         return out;
@@ -157,7 +223,7 @@ class EngineLogos {
         return this.info(enginePath);
     }
 
-    /** Back to the logo found beside the engine. */
+    /** Back to the logo found by name or beside the engine. */
     useBeside(enginePath) {
         const s = this.settings();
         this.removeCopy(s[enginePath]);

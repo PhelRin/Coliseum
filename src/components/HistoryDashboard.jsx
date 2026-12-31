@@ -2,11 +2,22 @@ import React, { useState, useEffect } from 'react';
 import { pgnVariant, variantInfo } from '../rules/variants';
 import { History, Download, Trash2, CalendarDays, Eye, Search } from 'lucide-react';
 
+// games that didn't end over the board: these are the ones worth clearing out after a test
+const BROKEN = /time forfeit|illegal move|crash/i;
+
+// the engine's name as it is in the PGN (older entries were saved under the file name)
+const nameIn = (match, side) => {
+    const m = new RegExp(`\\[${side === 'white' ? 'White' : 'Black'}\\s+"([^"]*)"`).exec(match.pgn || '');
+    const n = m && m[1];
+    return n && n !== '?' ? n : String(match[side] || '').replace(/\.exe$/i, '');
+};
+
 export function HistoryDashboard({ onAnalyzeGame }) {
     const [history, setHistory] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [outcomeFilter, setOutcomeFilter] = useState('all');
     const [lengthFilter, setLengthFilter] = useState('all');
+    const [endFilter, setEndFilter] = useState('all');
 
     useEffect(() => {
         const load = async () => {
@@ -23,9 +34,10 @@ export function HistoryDashboard({ onAnalyzeGame }) {
                                 moveCount = parseInt(lastMoveStr);
                             }
                         }
-                        return { ...match, moveCount };
+                        return { ...match, moveCount, whiteName: nameIn(match, 'white'), blackName: nameIn(match, 'black') };
                     });
-                    setHistory(enriched.reverse()); // Show newest first
+                    enriched.sort((a, b) => new Date(b.date) - new Date(a.date)); // newest first
+                    setHistory(enriched);
                 }
             }
         };
@@ -37,6 +49,25 @@ export function HistoryDashboard({ onAnalyzeGame }) {
             await window.electronAPI.setStore('matchHistory', []);
             setHistory([]);
         }
+    };
+
+    const removeGames = async (games, question) => {
+        if (!window.electronAPI || !games.length || !window.confirm(question)) return;
+        await window.electronAPI.invoke('history-delete', games.map(({ date, white, black }) => ({ date, white, black })));
+        setHistory((h) => h.filter((m) => !games.includes(m)));
+    };
+
+    // every game on screen in one PGN file, oldest first
+    const exportGames = async (games) => {
+        const pgns = games.filter((m) => m.pgn).map((m) => m.pgn.trim()).reverse();
+        if (!pgns.length || !window.electronAPI) return;
+        const filePath = await window.electronAPI.dialogSaveFile({
+            defaultPath: `coliseum_archive_${new Date().toISOString().slice(0, 10)}.pgn`,
+            filters: [{ name: 'PGN Files', extensions: ['pgn'] }]
+        });
+        if (!filePath) return;
+        const r = await window.electronAPI.saveFileContent(filePath, pgns.join('\n\n') + '\n');
+        alert(r && r.success === false ? `Could not save the file: ${r.error}` : pgns.length === 1 ? 'Saved 1 game.' : `Saved ${pgns.length} games.`);
     };
 
     const handleSavePgn = async (pgn, dateStr) => {
@@ -53,8 +84,8 @@ export function HistoryDashboard({ onAnalyzeGame }) {
     };
 
     const filteredHistory = history.filter(match => {
-        const nameMatch = match.white.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          match.black.toLowerCase().includes(searchTerm.toLowerCase());
+        const nameMatch = `${match.whiteName} ${match.white}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          `${match.blackName} ${match.black}`.toLowerCase().includes(searchTerm.toLowerCase());
         
         let outcomeMatch = true;
         if (outcomeFilter === 'white') outcomeMatch = match.winner === 'white';
@@ -66,8 +97,12 @@ export function HistoryDashboard({ onAnalyzeGame }) {
         else if (lengthFilter === 'medium') lengthMatch = match.moveCount >= 30 && match.moveCount <= 60;
         else if (lengthFilter === 'long') lengthMatch = match.moveCount > 60;
 
-        return nameMatch && outcomeMatch && lengthMatch;
+        const endMatch = endFilter === 'all' || BROKEN.test(match.reason || '') === (endFilter === 'broken');
+
+        return nameMatch && outcomeMatch && lengthMatch && endMatch;
     });
+    const filtered = filteredHistory.length !== history.length;
+    const exportable = filteredHistory.filter((m) => m.pgn).length;
 
     return (
         <div className="space-y-4 animate-fade-in flex flex-col h-full">
@@ -77,12 +112,32 @@ export function HistoryDashboard({ onAnalyzeGame }) {
                     <p className="text-muted-foreground mt-1">Review past games and export PGNs</p>
                 </div>
                 {history.length > 0 && (
-                    <button
-                        onClick={clearHistory}
-                        className="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-xl transition-all flex items-center gap-2 text-sm font-bold uppercase tracking-wider border border-red-500/20 shadow-lg"
-                    >
-                        <Trash2 size={16} /> Clear All
-                    </button>
+                    <div className="flex items-center gap-3">
+                        <button
+                            onClick={() => exportGames(filteredHistory)}
+                            disabled={!exportable}
+                            title="Save the games in the list below as one PGN file"
+                            className="px-4 py-2 bg-primary/10 hover:bg-primary/20 text-primary rounded-xl transition-all flex items-center gap-2 text-sm font-bold uppercase tracking-wider border border-primary/20 shadow-lg disabled:opacity-40"
+                        >
+                            <Download size={16} /> <span>{filtered ? `Export shown (${exportable})` : `Export all (${exportable})`}</span>
+                        </button>
+                        {filtered ? (
+                            <button
+                                onClick={() => removeGames(filteredHistory, filteredHistory.length === 1 ? 'Delete the game shown from the archive? The other games stay.' : `Delete the ${filteredHistory.length} games shown from the archive? The other games stay.`)}
+                                disabled={!filteredHistory.length}
+                                className="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-xl transition-all flex items-center gap-2 text-sm font-bold uppercase tracking-wider border border-red-500/20 shadow-lg disabled:opacity-40"
+                            >
+                                <Trash2 size={16} /> <span>{`Delete shown (${filteredHistory.length})`}</span>
+                            </button>
+                        ) : (
+                            <button
+                                onClick={clearHistory}
+                                className="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-xl transition-all flex items-center gap-2 text-sm font-bold uppercase tracking-wider border border-red-500/20 shadow-lg"
+                            >
+                                <Trash2 size={16} /> Clear All
+                            </button>
+                        )}
+                    </div>
                 )}
             </div>
 
@@ -128,6 +183,20 @@ export function HistoryDashboard({ onAnalyzeGame }) {
                         <option value="long">Long (&gt; 60 moves)</option>
                     </select>
                 </div>
+
+                {/* How it ended */}
+                <div className="flex items-center gap-2 text-sm">
+                    <span className="text-muted-foreground whitespace-nowrap font-medium">Ending:</span>
+                    <select
+                        value={endFilter}
+                        onChange={(e) => setEndFilter(e.target.value)}
+                        className="bg-black/30 border border-white/10 rounded-xl px-3 py-2 text-foreground focus:outline-none focus:border-primary/50 cursor-pointer text-sm font-medium"
+                    >
+                        <option value="all">Any ending</option>
+                        <option value="broken">Time, illegal move or crash</option>
+                        <option value="normal">Normal endings</option>
+                    </select>
+                </div>
             </div>
 
             {history.length === 0 ? (
@@ -144,7 +213,7 @@ export function HistoryDashboard({ onAnalyzeGame }) {
                         <div className="flex-1">Black</div>
                         <div className="w-32 text-center">Result</div>
                         <div className="w-48">Termination</div>
-                        <div className="w-24 text-right">Actions</div>
+                        <div className="w-32 text-right">Actions</div>
                     </div>
 
                     {/* Table Body */}
@@ -154,20 +223,20 @@ export function HistoryDashboard({ onAnalyzeGame }) {
                             const dateStr = d.toLocaleDateString() + ' ' + d.toLocaleTimeString();
 
                             return (
-                                <div key={i} className="flex items-center px-6 py-3 border-b border-white/5 hover:bg-white/5 transition-colors group">
+                                <div key={`${match.date}-${i}`} className="flex items-center px-6 py-3 border-b border-white/5 hover:bg-white/5 transition-colors group">
                                     <div className="w-32 text-sm text-foreground">
                                         {d.toLocaleDateString()}
                                     </div>
                                     <div className={`flex-1 font-bold ${match.winner === 'white' ? 'text-primary' : 'text-foreground'}`}>
                                         <div className="flex items-center gap-2">
                                             <div className="w-2.5 h-2.5 rounded-full bg-zinc-200 border border-zinc-400" />
-                                            {match.white}
+                                            {match.whiteName}
                                         </div>
                                     </div>
                                     <div className={`flex-1 font-bold ${match.winner === 'black' ? 'text-primary' : 'text-foreground'}`}>
                                         <div className="flex items-center gap-2">
                                             <div className="w-2.5 h-2.5 rounded-full bg-zinc-800 border border-zinc-600" />
-                                            {match.black}
+                                            {match.blackName}
                                         </div>
                                     </div>
                                     <div className="w-32 text-center">
@@ -186,7 +255,7 @@ export function HistoryDashboard({ onAnalyzeGame }) {
                                         )}
                                         <span className="truncate">{match.reason}</span>
                                     </div>
-                                    <div className="w-24 flex items-center justify-end gap-1">
+                                    <div className="w-32 flex items-center justify-end gap-1">
                                         {match.pgn && (
                                             <>
                                                 <button
@@ -205,6 +274,14 @@ export function HistoryDashboard({ onAnalyzeGame }) {
                                                 </button>
                                             </>
                                         )}
+                                        <button
+                                            onClick={() => removeGames([match], `Delete this game from the archive? ${match.whiteName} – ${match.blackName}`)}
+                                            className="p-2 text-muted-foreground hover:bg-red-500/20 hover:text-red-400 rounded-lg transition-colors border border-transparent hover:border-red-500/30"
+                                            title="Delete game"
+                                            aria-label="Delete game"
+                                        >
+                                            <Trash2 size={18} />
+                                        </button>
                                     </div>
                                 </div>
                             )
