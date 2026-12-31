@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer, clipboard } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
     copyText: (text) => clipboard.writeText(text),
-    scanEngines: () => ipcRenderer.invoke('scan-engines'),
+    scanEngines: (opts) => ipcRenderer.invoke('scan-engines', opts), // { hidden: true } includes hidden engines
     scanBooks: () => ipcRenderer.invoke('scan-books'),
     openEnginesFolder: () => ipcRenderer.invoke('open-engines-folder'),
     installEngine: (srcPath) => ipcRenderer.invoke('install-engine', srcPath),
@@ -72,7 +72,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
     // Generic IPC (Safe subset)
     invoke: (channel, data) => {
-        let validChannels = ['scan-engines', 'scan-books', 'open-engines-folder', 'install-engine', 'install-book', 'get-engine-options', 'save-engine-options', 'analysis-start', 'dialog-open-file', 'dialog-save-file', 'save-file-content', 'get-store', 'set-store', 'has-saved-tournament', 'get-presets', 'save-preset', 'delete-preset', 'get-audio-settings', 'save-audio-settings', 'get-tournament-pgn', 'puzzle-engine-eval', 'get-system-info', 'career-set-anchor', 'career-get-base-rating', 'career-set-base-rating', 'engine-logos-get', 'engine-logo-info', 'engine-logo-pick', 'engine-logo-remove', 'engine-logo-use-beside', 'get-tournament-state', 'eas-info', 'eas-run', 'eas-reports', 'eas-report', 'eas-delete-report', 'list-tournament-archive', 'read-tournament-archive', 'delete-tournament-archive', 'fetch-online-games', 'pick-engine-files', 'link-engine', 'unlink-engine', 'relink-engine', 'list-linked-engines', 'set-engine-protocol', 'set-engine-copy', 'get-engine-info', 'inspect-openings', 'book-info', 'remove-book', 'open-books-folder', 'pick-book-files'];
+        let validChannels = ['scan-engines', 'scan-books', 'open-engines-folder', 'install-engine', 'install-book', 'get-engine-options', 'save-engine-options', 'analysis-start', 'dialog-open-file', 'dialog-save-file', 'save-file-content', 'get-store', 'set-store', 'has-saved-tournament', 'get-presets', 'save-preset', 'delete-preset', 'get-audio-settings', 'save-audio-settings', 'get-tournament-pgn', 'puzzle-engine-eval', 'get-system-info', 'career-set-anchor', 'career-get-base-rating', 'career-set-base-rating', 'engine-logos-get', 'engine-logo-info', 'engine-logo-pick', 'engine-logo-remove', 'engine-logo-use-beside', 'get-tournament-state', 'eas-info', 'eas-run', 'eas-reports', 'eas-report', 'eas-delete-report', 'list-tournament-archive', 'read-tournament-archive', 'delete-tournament-archive', 'fetch-online-games', 'pick-engine-files', 'link-engine', 'unlink-engine', 'relink-engine', 'list-linked-engines', 'set-engine-protocol', 'set-engine-copy', 'get-engine-info', 'inspect-openings', 'book-info', 'remove-book', 'open-books-folder', 'pick-book-files', 'set-engine-name', 'set-engine-hidden', 'open-logos-folder', 'history-delete'];
         if (validChannels.includes(channel)) {
             return ipcRenderer.invoke(channel, data);
         }

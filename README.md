@@ -77,7 +77,7 @@ Play against AggroChess, an aggressive engine in the spirit of Mikhail Tal that 
 ![Play against AggroChess](docs/screenshots/play.png)
 
 ### Quick Match
-Play a single game between two engines, or between you and an engine with full control over each side's time and opening book, in standard chess or any variant (you can drop Crazyhouse pieces from your pocket by clicking or dragging them). Finished games are saved to the Archive, where you can search them and export PGNs.
+Play a single game between two engines, or between you and an engine with full control over each side's time and opening book, in standard chess or any variant (you can drop Crazyhouse pieces from your pocket by clicking or dragging them). Finished games are saved to the Archive, where you can search and filter them, delete single games, and export one game or all of them as a PGN.
 
 ### Opening Books
 The **Engines & Books** page lists your engines A to Z, with a search box and sorting by rating or by games played, so a collection of fifty engines stays easy to find your way in. It also has a tab for your Polyglot (.bin) opening books. Each one shows its size, its number of positions and its favourite first moves. You can add books with a button or by dropping them on the window, delete the ones you don't need, and explore any book move by move on a board.
@@ -85,7 +85,7 @@ The **Engines & Books** page lists your engines A to Z, with a search box and so
 ![Exploring an opening book](docs/screenshots/books.png)
 
 ### Engine Management (UCI and WinBoard)
-Coliseum works out by itself whether an engine speaks UCI or WinBoard (xboard), and you can also set it by hand. WinBoard engines play in tournaments, SPRT tests, Elo estimation and games; analysis, Game Review and the Tactics Trainer use UCI engines. Import any engine by dropping it into the app, or link it by path so Coliseum uses it from its own folder (handy for engine developers: rebuild any time, and Coliseum runs the newest build). Tweak its options and save custom configurations, give it a logo (or let Coliseum pick up the one shipped beside it, Arena style), and set the Elo its rating starts from. Coliseum keeps a career record for every engine: wins, draws, losses, results as White and Black, and its rating over time.
+Coliseum works out by itself whether an engine speaks UCI or WinBoard (xboard), and you can also set it by hand. WinBoard engines play in tournaments, SPRT tests, Elo estimation and games; analysis, Game Review and the Tactics Trainer use UCI engines. Import any engine by dropping it into the app, or link it by path so Coliseum uses it from its own folder (handy for engine developers: rebuild any time, and Coliseum runs the newest build). Tweak its options and save custom configurations, give it a name of your own, give it a logo (or let Coliseum pick up the one shipped beside it, Arena style, or one named after it in the logos folder), and set the Elo its rating starts from. Engines that come with Coliseum are marked, and any engine you don't use can be hidden. Coliseum keeps a career record for every engine: wins, draws, losses, results as White and Black, and its rating over time.
 
 ![Local engines with their ratings](docs/screenshots/local_engines.png)
 

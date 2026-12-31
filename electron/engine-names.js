@@ -74,17 +74,34 @@ async function ask(enginePath, configManager) {
 
 const stem = (p) => String(p).split(/[\\/]/).pop().replace(/\.exe$/i, '');
 
+const folder = (p) => String(p).split(/[\\/]/).slice(-2, -1)[0] || '';
+
 /**
- * Gives every engine in the list the name it is shown under. Two engines with the same name (two
- * builds of one version, say) also show their file name, so they can be told apart.
+ * Gives every engine in the list the name it is shown under: the user's own name for it, or what
+ * it calls itself. Engines that would show the same name are told apart: the one that came with
+ * Coliseum says so, and the others show their file name, or their folder if that is the same too.
  */
-function label(list) {
-    const out = list.map((e) => ({ ...e, name: nameOf(e.path) || String(e.name).replace(/\.exe$/i, '') }));
-    const count = {};
-    out.forEach((e) => (count[e.name.toLowerCase()] = (count[e.name.toLowerCase()] || 0) + 1));
-    out.forEach((e) => {
-        if (count[e.name.toLowerCase()] > 1 && stem(e.path) !== e.name) e.name = `${e.name} (${stem(e.path)})`;
+function label(list, aliasOf = () => null) {
+    const out = list.map((e) => {
+        const alias = aliasOf(e.path);
+        return { ...e, alias: alias || undefined, name: alias || nameOf(e.path) || String(e.name).replace(/\.exe$/i, '') };
     });
+    const groups = new Map();
+    out.forEach((e) => {
+        const k = e.name.toLowerCase();
+        groups.set(k, [...(groups.get(k) || []), e]);
+    });
+    for (const same of groups.values()) {
+        if (same.length < 2) continue;
+        const bundled = same.filter((e) => e.builtin);
+        const own = same.filter((e) => !e.builtin);
+        const apart = (es, of) => new Set(es.map((e) => of(e.path).toLowerCase())).size === es.length;
+        // several with the same name: by file name, by folder, or by both
+        const tell = (es) => (apart(es, stem) ? stem : apart(es, folder) ? folder : (p) => `${folder(p)}/${stem(p)}`);
+        if (bundled.length > 1) { const t = tell(bundled); bundled.forEach((e) => (e.name = `${e.name} (${t(e.path)})`)); }
+        else if (bundled.length === 1) bundled[0].name = `${bundled[0].name} (built-in)`;
+        if (own.length > 1) { const t = tell(own); own.forEach((e) => (e.name = `${e.name} (${t(e.path)})`)); }
+    }
     return out;
 }
 

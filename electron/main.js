@@ -23,6 +23,7 @@ const { LinkedEngines, setLaunchResolver, samePath } = require('./linked-engines
 const engineProtocols = require('./engine-protocol');
 const engineVariants = require('./engine-variants');
 const engineNames = require('./engine-names');
+const { EngineList, readManifest, isBundled, moveStrays } = require('./engine-list');
 const rules = require('./rules.cjs');
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
@@ -38,13 +39,14 @@ let easRunner;
 let configManager;
 const career = new Career();
 const engineLogos = new EngineLogos();
+const engineList = new EngineList(); // the user's own names for engines, and hidden ones
 
 const { isEngineFile, looksLikeEngine, isWin, ENGINE_HINT } = require('./engine-files');
 
 // ---- Engine and book folders
-// Windows (and running from source): the "engines" / "books" folders next to the app, as always.
-// Linux packages (AppImage, .deb) are read-only, so engines and books you add go to the user data
-// folder (~/.config/coliseum), and the ones that come with Coliseum are read from the app itself.
+// Engines and books you add go to the user data folder (%APPDATA%\\coliseum, ~/.config/coliseum):
+// Linux packages are read-only, and an update on Windows replaces the whole program folder. The
+// ones that come with Coliseum are next to the app. From source, both are the folders in the repo.
 function bundledDir(name) {
     const cap = name[0].toUpperCase() + name.slice(1);
     const pathsToCheck = [
@@ -58,7 +60,7 @@ function bundledDir(name) {
 }
 
 function userDir(name) {
-    const separate = !isWin && app.isPackaged;
+    const separate = app.isPackaged;
     const dir = separate ? path.join(app.getPath('userData'), name) : bundledDir(name) || path.join(path.dirname(process.execPath), name);
     try {
         fs.mkdirSync(dir, { recursive: true });
@@ -122,6 +124,31 @@ function installBundledFiles() {
     try {
         fs.writeFileSync(marker, app.getVersion());
     } catch (e) { /* tried again next start */ }
+}
+
+// which engines came with Coliseum (null when running from source)
+let manifest;
+function isBuiltin(file) {
+    if (manifest === undefined) manifest = app.isPackaged ? readManifest(process.resourcesPath) : null;
+    if (!manifest) return false;
+    // on Linux they run from the copy in the user data folder (see installBundledFiles)
+    const dirs = [path.join(path.dirname(process.execPath), 'engines')];
+    if (!isWin) dirs.push(userDir('engines'));
+    return isBundled(file, dirs, manifest.engines);
+}
+
+// Windows: engines and books put in the program folder by hand (or by Coliseum before 5.2) are
+// moved out of it before an update deletes them. Ratings, settings and logos follow.
+function rescueStrays(moveKeys) {
+    if (!isWin || !app.isPackaged) return;
+    const names = readManifest(process.resourcesPath);
+    if (!names) return;
+    for (const name of ['engines', 'books']) {
+        const from = path.join(path.dirname(process.execPath), name);
+        const moved = moveStrays(from, userDir(name), names[name], (f) => (name === 'books' ? /\.bin$/i.test(f) : isEngineFile(f)));
+        if (moved.length) console.log(`[Setup] Moved to your own ${name} folder:`, moved.map(([, b]) => b).join(', '));
+        if (name === 'engines') moved.forEach(([a, b]) => moveKeys(a, b));
+    }
 }
 
 // the opening-book folders (tournament book picker and Game Review)
@@ -227,7 +254,23 @@ const createWindow = () => {
         tournamentArchive = new TournamentArchive(store, path.join(app.getPath('userData'), 'tournaments'));
         career.realName = engineNames.nameOf;
         career.setStore(store);
-        engineLogos.init(store, app.getPath('userData'));
+        engineList.init(store);
+        engineLogos.init(store, app.getPath('userData'), (p) => [engineList.aliasOf(p), engineNames.nameOf(p)]);
+        rescueStrays((from, to) => {
+            const inside = (p) => p === from || String(p).startsWith(from + path.sep);
+            const paths = new Set([
+                ...Object.keys(store.get('engineCareerStats') || {}), ...Object.keys(store.get('engineBaseRatings') || {}),
+                ...Object.keys(store.get('engineLogos') || {}), ...Object.keys(configManager.options || {}),
+                ...Object.keys(engineList.names()), ...engineList.hidden(),
+            ]);
+            [...paths].filter(inside).forEach((p) => moveEngineKeys(p, to + p.slice(from.length)));
+        });
+        // logos people put next to the engines that come with Coliseum survive the next update
+        try {
+            findEngines({ hidden: true }).filter((e) => e.builtin).forEach((e) => engineLogos.keep(e.path));
+        } catch (e) {
+            console.error('[Logos]', e);
+        }
         // fill in error bars / migrate ratings from older versions
         try {
             career.recompute();
@@ -293,7 +336,7 @@ const createWindow = () => {
 
     const byName = (a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true, sensitivity: 'base' });
 
-    const findEngines = () => {
+    const findEngines = ({ hidden = false } = {}) => {
         let found = [];
         for (const dir of dirsFor('engines')) {
             try {
@@ -308,7 +351,13 @@ const createWindow = () => {
             found.push({ name: e.name, path: e.path, linked: true, copy: e.copy });
         }
         // A to Z by name in every list and picker ("Stockfish 9" before "Stockfish 17")
-        return engineNames.label(found).sort(byName);
+        found.forEach((e) => { if (!e.linked && isBuiltin(e.path)) e.builtin = true; });
+        const away = new Set(engineList.hidden());
+        const aliasOf = (p) => engineList.aliasOf(p);
+        const shown = engineNames.label(found.filter((e) => !away.has(e.path)), aliasOf);
+        if (!hidden) return shown.sort(byName);
+        const rest = engineNames.label(found.filter((e) => away.has(e.path)).map((e) => ({ ...e, hidden: true })), aliasOf);
+        return [...shown, ...rest].sort(byName);
     };
 
     // Engines are shown under the name they give themselves. New and changed files are asked in
@@ -319,7 +368,7 @@ const createWindow = () => {
         if (arbiter.gameActive || tournamentManager.active || eloManager.active) return; // leave the CPU to the games
         namingEngines = true;
         try {
-            for (const { path: p } of findEngines()) {
+            for (const { path: p } of findEngines({ hidden: true })) {
                 if (!engineNames.unknown(p)) continue;
                 const answer = await engineNames.ask(p, configManager);
                 if (!answer) continue;
@@ -334,10 +383,33 @@ const createWindow = () => {
     };
     onStoreReady = nameEngines;
 
-    ipcMain.handle('scan-engines', async () => {
+    ipcMain.handle('scan-engines', async (_, opts) => {
         if (store) nameEngines();
-        return findEngines();
+        return findEngines({ hidden: !!(opts && opts.hidden) });
     });
+
+    // a name of the user's own for an engine (empty: back to the engine's own), and hiding engines
+    const listChanged = () => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('engines-updated', findEngines());
+    };
+    ipcMain.handle('set-engine-name', (_, { path: p, name } = {}) => {
+        const alias = engineList.setAlias(p, name);
+        listChanged();
+        return { alias, reported: engineNames.nameOf(p) };
+    });
+    ipcMain.handle('set-engine-hidden', (_, { path: p, hidden } = {}) => {
+        const r = engineList.setHidden(p, hidden);
+        listChanged();
+        return r;
+    });
+
+    // everything known about an engine moves along when its file does
+    const moveEngineKeys = (from, to) => {
+        career.renameEngine(from, to);
+        configManager.renameEngine(from, to);
+        engineLogos.renameEngine(from, to);
+        engineList.renameEngine(from, to);
+    };
 
     // ---- Linked engines
     const engineFilters = process.platform === 'win32'
@@ -375,11 +447,7 @@ const createWindow = () => {
         }
     });
     ipcMain.handle('unlink-engine', (_, enginePath) => linkedEngines.remove(enginePath));
-    ipcMain.handle('relink-engine', (_, { oldPath, newPath } = {}) => linkedEngines.relink(oldPath, newPath, (from, to) => {
-        career.renameEngine(from, to);
-        configManager.renameEngine(from, to);
-        engineLogos.renameEngine(from, to);
-    }));
+    ipcMain.handle('relink-engine', (_, { oldPath, newPath } = {}) => linkedEngines.relink(oldPath, newPath, moveEngineKeys));
     ipcMain.handle('list-linked-engines', () => linkedEngines.list());
     // "run a copy" for an engine that is being developed (see linked-engines.js)
     ipcMain.handle('set-engine-copy', (_, { path: enginePath, copy } = {}) => linkedEngines.setCopy(enginePath, copy));
@@ -568,6 +636,16 @@ const createWindow = () => {
         store.set(key, value);
         return true;
     });
+    // Archive: delete some games. `games` are { date, white, black } of the entries.
+    ipcMain.handle('history-delete', (_, games) => {
+        if (!store || !Array.isArray(games)) return 0;
+        const id = (g) => `${g.date}|${g.white}|${g.black}`;
+        const out = new Set(games.map(id));
+        const all = store.get('matchHistory') || [];
+        const left = all.filter((g) => !out.has(id(g)));
+        store.set('matchHistory', left);
+        return all.length - left.length;
+    });
     ipcMain.handle('get-system-info', () => ({ cpus: os.cpus().length }));
     ipcMain.handle('career-set-anchor', (_, anchor) => career.setAnchor(anchor));
     // engine logos (see engine-logos.js)
@@ -586,6 +664,8 @@ const createWindow = () => {
             return { error: e.message, ...engineLogos.info(enginePath) };
         }
     });
+    // logos by name: "Stockfish.png" in this folder is the logo of every Stockfish
+    ipcMain.handle('open-logos-folder', () => shell.openPath(engineLogos.folder()));
     ipcMain.handle('engine-logo-remove', (_, enginePath) => engineLogos.remove(enginePath));
     ipcMain.handle('engine-logo-use-beside', (_, enginePath) => engineLogos.useBeside(enginePath));
     ipcMain.handle('career-get-base-rating', (_, enginePath) => career.getBaseRating(enginePath));
@@ -599,6 +679,8 @@ const createWindow = () => {
     ipcMain.handle('get-engine-info', (_, enginePath) => ({
         linked: linkedEngines.isLinked(enginePath),
         copy: linkedEngines.copyWanted(enginePath),
+        alias: engineList.aliasOf(enginePath),
+        reported: engineNames.nameOf(enginePath),
     }));
 
     // which variants engines play: { path: ['chess', 'chess960', 'atomic', ...] }
@@ -649,6 +731,14 @@ const createWindow = () => {
         // Wait, does Tournament use 'start-match' for individual games? 
         // No, TournamentManager calls arbiter.startMatch directly.
         // So this IPC is ONLY for Custom Match.
+
+        // the names the engines have in the list, once they are known (else what they report)
+        const list = findEngines({ hidden: true });
+        const nameFor = (p) => {
+            const e = p !== 'manual' && (engineList.aliasOf(p) || engineNames.nameOf(p)) && list.find((x) => x.path === p);
+            return e ? e.name : undefined;
+        };
+        settings.meta = { whiteName: nameFor(params.whitePath), blackName: nameFor(params.blackPath) };
 
         arbiter.startMatch(params.whitePath, params.blackPath, settings);
     });

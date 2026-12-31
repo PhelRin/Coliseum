@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { onEnginesUpdated } from './engineList';
-import { BookOpen, Settings, Play, Sword, Trophy, FolderOpen, CircuitBoard, Activity, TrendingUp, Twitch, History, Heart, Volume2, VolumeX, RotateCcw, Zap, Grid, Flame, Link2, Unlink, AlertTriangle, Copy, X, Search } from 'lucide-react';
+import { BookOpen, Settings, Play, Sword, Trophy, FolderOpen, CircuitBoard, Activity, TrendingUp, Twitch, History, Heart, Volume2, VolumeX, RotateCcw, Zap, Grid, Flame, Link2, Unlink, AlertTriangle, Copy, X, Search, Eye, EyeOff } from 'lucide-react';
 import { MatchSetup } from './components/MatchSetup';
 import { Arena } from './components/Arena';
 import { TournamentSetup } from './components/TournamentSetup';
@@ -520,7 +520,7 @@ function SidebarItem({ active, onClick, icon, label, isSidebarCollapsed }) {
 }
 
 import { EngineConfigModal } from './components/EngineConfigModal';
-import { LogoOrInitials } from './components/EngineLogo';
+import { LogoOrInitials, refreshLogos } from './components/EngineLogo';
 
 // "Engines & Books": the engines and the opening books, as two tabs on one page
 function EnginesAndBooks() {
@@ -586,6 +586,7 @@ function EnginesView() {
             return 'name';
         }
     });
+    const [show, setShow] = useState('all'); // 'all', 'own', 'builtin' or 'hidden'
     const chooseSort = (s) => {
         setSortBy(s);
         try {
@@ -596,13 +597,14 @@ function EnginesView() {
     const fetchEngines = async () => {
         if (window.electronAPI) {
             try {
-                const foundEngines = await window.electronAPI.scanEngines();
+                const foundEngines = await window.electronAPI.scanEngines({ hidden: true });
                 const linked = (window.electronAPI.listLinkedEngines && await window.electronAPI.listLinkedEngines()) || [];
                 const stats = await window.electronAPI.getStore('engineCareerStats') || {};
                 // linked engines whose file is gone still show, so they can be relinked or removed
                 const all = [...(foundEngines || []), ...linked.filter((l) => l.missing)];
                 setEngines(all.sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true, sensitivity: 'base' })));
                 setCareerStats(stats);
+                refreshLogos(); // images may have been added to the logos folder
             } catch (e) {
                 console.error("Failed to load engines or stats:", e);
             }
@@ -652,6 +654,11 @@ function EnginesView() {
         fetchEngines();
     };
 
+    const setHidden = async (engine, hidden) => {
+        await window.electronAPI.invoke('set-engine-hidden', { path: engine.path, hidden });
+        fetchEngines();
+    };
+
     const handleResetAllElo = async () => {
         if (window.confirm("Are you sure you want to reset ELO ratings and career stats for ALL local engines? This will clear all historical matches.")) {
             if (window.electronAPI) {
@@ -673,7 +680,15 @@ function EnginesView() {
         const s = careerStats[e.path];
         return (s && s.stats && s.stats.gameCount) || 0;
     };
-    const shown = engines
+    const hiddenCount = engines.filter((e) => e.hidden).length;
+    const builtinCount = engines.filter((e) => e.builtin && !e.hidden).length;
+    const ownCount = engines.length - hiddenCount - builtinCount;
+    const groups = [['all', 'All', engines.length - hiddenCount]];
+    if (builtinCount && ownCount) groups.push(['own', 'Added by you', ownCount], ['builtin', 'Built-in', builtinCount]);
+    if (hiddenCount) groups.push(['hidden', 'Hidden', hiddenCount]);
+    const group = groups.some(([id]) => id === show) ? show : 'all';
+    const inGroup = engines.filter((e) => (group === 'hidden' ? e.hidden : !e.hidden && (group === 'all' || (group === 'builtin') === !!e.builtin)));
+    const shown = inGroup
         .filter((e) => !q || `${e.name} ${String(e.path).split(/[\\/]/).pop()}`.toLowerCase().includes(q))
         .sort((a, b) => (sortBy === 'rating' ? ratingOf(b) - ratingOf(a) : sortBy === 'games' ? gamesOf(b) - gamesOf(a) : 0));
 
@@ -721,6 +736,7 @@ function EnginesView() {
                     </button>
                     <button
                         onClick={openEngineFolder}
+                        title="The folder for your own engines. Updates leave it alone."
                         className="px-6 py-2.5 bg-card hover:bg-accent border border-white/5 text-foreground rounded-xl transition-all flex items-center gap-2 text-sm font-medium cursor-pointer"
                     >
                         <FolderOpen size={16} /> Open Directory
@@ -758,13 +774,31 @@ function EnginesView() {
                             </button>
                         ))}
                     </div>
-                    <span className="text-xs text-muted-foreground font-mono">{q ? `${shown.length} of ${engines.length} engines` : engines.length === 1 ? '1 engine' : `${engines.length} engines`}</span>
+                    {groups.length > 1 && (
+                        <div className="flex gap-1 bg-card border border-white/5 rounded-xl p-1" role="group" aria-label="Which engines">
+                            {groups.map(([id, label, n]) => (
+                                <button
+                                    key={id}
+                                    type="button"
+                                    onClick={() => setShow(id)}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${group === id ? 'bg-primary text-black' : 'text-muted-foreground hover:text-foreground hover:bg-white/5'}`}
+                                >
+                                    <span>{label}</span> <span className="font-mono opacity-70">{n}</span>
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                    <span className="text-xs text-muted-foreground font-mono">{q ? `${shown.length} of ${inGroup.length} engines` : inGroup.length === 1 ? '1 engine' : `${inGroup.length} engines`}</span>
                 </div>
+            )}
+
+            {group === 'hidden' && (
+                <p className="text-xs text-muted-foreground">Hidden engines are left out of every list and picker. Their ratings and settings are kept.</p>
             )}
 
             {engines.length > 0 && shown.length === 0 && (
                 <div className="h-40 flex flex-col items-center justify-center border border-dashed border-white/10 rounded-2xl bg-card/50">
-                    <p className="text-muted-foreground text-sm">{`No engine matches "${query.trim()}".`}</p>
+                    <p className="text-muted-foreground text-sm">{q ? `No engine matches "${query.trim()}".` : 'Every engine is hidden.'}</p>
                 </div>
             )}
 
@@ -780,7 +814,7 @@ function EnginesView() {
                         const stats = careerStats[engine.path] || { rating: 1500 };
                         const tier = getRatingTier(stats.rating);
                         return (
-                            <div key={engine.path || i} className={`group p-5 rounded-2xl bg-card border transition-all hover:shadow-[0_4px_20px_rgba(0,0,0,0.5)] cursor-default relative overflow-hidden flex flex-col ${engine.missing ? 'border-red-500/30' : 'border-white/5 hover:border-primary/50'}`}>
+                            <div key={engine.path || i} className={`group p-5 rounded-2xl bg-card border transition-all hover:shadow-[0_4px_20px_rgba(0,0,0,0.5)] cursor-default relative overflow-hidden flex flex-col ${engine.missing ? 'border-red-500/30' : 'border-white/5 hover:border-primary/50'} ${engine.hidden ? 'opacity-60' : ''}`}>
                                 <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity">
                                     <div className={`w-2 h-2 rounded-full shadow-[0_0_8px_currentColor] ${engine.missing ? 'bg-red-400 text-red-400' : 'bg-primary'}`} />
                                 </div>
@@ -789,12 +823,15 @@ function EnginesView() {
                                         <LogoOrInitials path={engine.path} name={engine.name} />
                                     </div>
                                     <div className="overflow-hidden min-w-0 flex-1">
-                                        <h4 className="font-bold text-foreground truncate" title={engine.path}>{engine.name}</h4>
+                                        <h4 className="font-bold text-foreground leading-tight line-clamp-2 break-words" title={`${engine.name}\n${engine.path}`}>{engine.name}</h4>
                                         <div className="flex items-center flex-wrap gap-1.5 mt-1">
                                             <span className="text-[10px] font-mono text-primary font-bold">{stats.rating} ELO</span>
                                             <span className={`text-[8px] uppercase tracking-wider px-1.5 py-0.5 rounded border ${tier.badgeClass}`}>
                                                 {tier.title}
                                             </span>
+                                            {engine.builtin && (
+                                                <span className="text-[8px] uppercase tracking-wider px-1.5 py-0.5 rounded border border-white/15 bg-white/5 text-muted-foreground" title="Comes with Coliseum">Built-in</span>
+                                            )}
                                             {engine.linked && !engine.missing && (
                                                 <span className="text-[8px] uppercase tracking-wider px-1.5 py-0.5 rounded border border-sky-400/30 bg-sky-400/10 text-sky-300 flex items-center gap-1" title={engine.copy ? 'Linked: Coliseum plays with a copy, so the file can be rebuilt while in use (see Configure)' : 'Linked: used from its own folder'}>
                                                     <Link2 size={9} /> {engine.copy ? 'Linked · copy' : 'Linked'}
@@ -831,7 +868,7 @@ function EnginesView() {
                                             </button>
                                         </div>
                                     ) : (
-                                        <div className="flex items-center gap-1.5">
+                                        <div className="flex flex-wrap items-center gap-1.5">
                                             <button
                                                 onClick={() => setEditingEngine(engine)}
                                                 className="px-2.5 py-1.5 bg-white/5 hover:bg-white/10 rounded-lg text-primary hover:text-white transition-colors flex items-center gap-1 cursor-pointer"
@@ -843,6 +880,14 @@ function EnginesView() {
                                                 className="px-2.5 py-1.5 bg-white/5 hover:bg-white/10 rounded-lg text-amber-400 hover:text-white transition-colors flex items-center gap-1 cursor-pointer"
                                             >
                                                 <TrendingUp size={12} /> Stats
+                                            </button>
+                                            <button
+                                                onClick={() => setHidden(engine, !engine.hidden)}
+                                                className="p-1.5 bg-white/5 hover:bg-white/10 rounded-lg text-muted-foreground hover:text-foreground transition-colors flex items-center cursor-pointer"
+                                                title={engine.hidden ? 'Show this engine again' : 'Hide this engine from every list'}
+                                                aria-label={engine.hidden ? 'Show' : 'Hide'}
+                                            >
+                                                {engine.hidden ? <Eye size={12} /> : <EyeOff size={12} />}
                                             </button>
                                             {engine.linked && (
                                                 <button
@@ -856,7 +901,7 @@ function EnginesView() {
                                             )}
                                         </div>
                                     )}
-                                    <span className={engine.missing ? 'text-red-400/70' : ''}>{engine.missing ? 'MISSING' : 'READY'}</span>
+                                    {engine.missing && <span className="text-red-400/70">MISSING</span>}
                                 </div>
                             </div>
                         );

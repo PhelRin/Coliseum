@@ -142,13 +142,13 @@ export function Arena({ matchParams, onBack = () => { }, shouldStart = true, isT
                     const history = await window.electronAPI.getStore('matchHistory') || [];
                     history.unshift({
                         date: new Date().toISOString(),
-                        white: matchParams.whitePath ? matchParams.whitePath.split(/[\\/]/).pop() : 'Manual',
-                        black: matchParams.blackPath ? matchParams.blackPath.split(/[\\/]/).pop() : 'Manual',
+                        white: (data.white && data.white.name) || (matchParams.whitePath ? matchParams.whitePath.split(/[\\/]/).pop() : 'Manual'),
+                        black: (data.black && data.black.name) || (matchParams.blackPath ? matchParams.blackPath.split(/[\\/]/).pop() : 'Manual'),
                         winner: data.winner,
                         reason: data.reason,
                         pgn: data.pgn
                     });
-                    if (history.length > 100) history.length = 100;
+                    if (history.length > 500) history.length = 500;
                     await window.electronAPI.setStore('matchHistory', history);
                 }
             } catch (e) {
